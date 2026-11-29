@@ -9,7 +9,7 @@ services:
       - ./www:/srv/www:ro
       - ./launcher:/srv/launcher:ro
     networks:
-      - traefik
+      - web
     labels:
       - traefik.enable=true
       - traefik.http.routers.createxcobblemon.rule=Host(`createxcobblemon-launcher.tom-fourneaux.fr`)
@@ -18,5 +18,5 @@ services:
       - traefik.http.services.createxcobblemon.loadbalancer.server.port=80
 
 networks:
-  traefik:
+  web:
     external: true
