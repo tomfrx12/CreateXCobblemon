@@ -1,0 +1,84 @@
+{
+  "name": "createxcobblemon-launcher",
+  "version": "1.0.0",
+  "description": "Launcher Minecraft custom pour le modpack CreateXCobblemon NeoForge 1.21.1",
+  "main": "./out/main/index.js",
+  "author": "CreateXCobblemon",
+  "homepage": ".",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist": "pnpm run build && electron-builder",
+    "dist:win": "pnpm run build && electron-builder --win",
+    "dist:linux": "pnpm run build && electron-builder --linux",
+    "dist:mac": "pnpm run build && electron-builder --mac",
+    "server:dev": "node scripts/serve-dev.mjs",
+    "server:down": "docker compose -f server/docker-compose.yml down",
+    "manifest": "node scripts/generate-manifest.mjs",
+    "export-neoforge": "node scripts/export-neoforge.mjs",
+    "servers-dat": "node scripts/generate-servers-dat.mjs"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.2",
+    "electron-updater": "^6.8.11",
+    "msmc": "^5.0.5",
+    "electron-store": "^8.2.0",
+    "fs-extra": "^11.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@electron-toolkit/eslint-config-prettier": "^2.0.0",
+    "@electron-toolkit/eslint-config-ts": "^2.0.0",
+    "@electron-toolkit/preload": "^3.0.1",
+    "@electron-toolkit/tsconfig": "^1.0.1",
+    "@electron-toolkit/utils": "^3.0.0",
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^20.17.9",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "eslint": "^9.15.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron", "esbuild", "app-builder-bin", "7zip-bin"]
+  },
+  "build": {
+    "appId": "fr.createxcobblemon.launcher",
+    "productName": "CreateXCobblemon Launcher",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "resources/icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "resources/icon.png"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "resources/icon.icns"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://createxcobblemon-launcher.tom-fourneaux.fr/launcher/updates"
+    }
+  }
+}

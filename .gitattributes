@@ -1,0 +1,9 @@
+# Normalise les fins de ligne en LF dans le repo
+* text=auto eol=lf
+
+# Binaires — pas de conversion
+*.jar binary
+*.dat binary
+*.png binary
+*.ico binary
+*.icns binary

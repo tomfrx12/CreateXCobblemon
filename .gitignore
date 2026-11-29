@@ -1,0 +1,29 @@
+node_modules/
+out/
+release/
+dist/
+*.log
+
+.DS_Store
+Thumbs.db
+*Zone.Identifier
+*:Zone.Identifier
+
+.env
+.env.*
+.vscode/
+.idea/
+
+# Fichiers lourds du modpack — déployer manuellement sur le VPS
+server/data/pack/mods/*
+server/data/pack/versions/*
+server/data/pack/libraries/*
+!server/data/pack/mods/.gitkeep
+!server/data/pack/versions/.gitkeep
+
+# Launcher binaries
+server/launcher/*
+!server/launcher/.gitkeep
+
+# Manifest généré à chaque release
+server/data/pack/version.json
