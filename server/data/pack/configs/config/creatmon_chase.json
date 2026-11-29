@@ -1,0 +1,30 @@
+{
+  "nextResetAt": 1795909781274,
+  "targets": [
+    {
+      "species": "kommoo",
+      "rarity": "LEGENDARY"
+    },
+    {
+      "species": "tropius",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "species": "litwick",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "species": "misdreavus",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "species": "starly",
+      "rarity": "COMMON"
+    },
+    {
+      "species": "zubat",
+      "rarity": "COMMON"
+    }
+  ],
+  "completions": {}
+}

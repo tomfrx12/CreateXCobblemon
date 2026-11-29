@@ -1,0 +1,551 @@
+// CFG est défini dans _config.js (chargé en premier)
+
+// Coordonnées de grille (en unités de islandSpacing) pour le slot n en spirale carrée.
+// Ordre : +X, +Z, -X, -Z, longueurs 1,1,2,2,3,3,4,4,...
+function spiralCoords(slot) {
+  var x = 0, z = 0
+  if (slot === 0) return [x, z]
+  var dx = 1, dz = 0, steps = 1, stepCount = 0, segsDone = 0
+  for (var i = 0; i < slot; i++) {
+    x += dx; z += dz
+    stepCount++
+    if (stepCount === steps) {
+      stepCount = 0
+      segsDone++
+      var tmp = dx; dx = -dz; dz = tmp
+      if (segsDone % 2 === 0) steps++
+    }
+  }
+  return [x, z]
+}
+
+// Renvoie le nom de la dimension d'un joueur (ex: "minecraft:overworld")
+// dimension et location sont des propriétés (pas des méthodes) en NeoForge 1.21
+function getPlayerDim(pl) {
+  try { return String(pl.level.dimension) } catch(e) { return '' }
+}
+
+// Coords avec point décimal → jamais parsées comme sélecteur d'entité par Brigadier
+function tp(playerName, dim, bx, by, bz) {
+  var x = (Math.floor(bx) + 0) + '.5'
+  var y = (Math.floor(by) + 0) + '.5'
+  var z = (Math.floor(bz) + 0) + '.5'
+  return 'execute as ' + playerName + ' in ' + dim + ' run tp ' + x + ' ' + y + ' ' + z
+}
+
+function run(ctx, cmd) {
+  ctx.source.server.getCommands().getDispatcher().execute(cmd, ctx.source.withPermission(4))
+}
+
+function runSafe(ctx, cmd) {
+  try { run(ctx, cmd) } catch(e) {}
+}
+
+// ── Jobs différés (fill après chargement des chunks) ─────────────────────────
+// scheduleInTicks n'existe pas en KubeJS Rhino → on compte les ticks manuellement
+
+var PENDING = []
+
+ServerEvents.tick(function(event) {
+  if (PENDING.length === 0) return
+  var keep = []
+  for (var i = 0; i < PENDING.length; i++) {
+    var job = PENDING[i]
+    job.ticks--
+    if (job.ticks > 0) { keep.push(job); continue }
+    try {
+      var srv = event.server
+      var d = srv.getCommands().getDispatcher()
+      var s = srv.createCommandSourceStack().withPermission(4)
+      var ix = job.ix, iz = job.iz, dim = job.dim, y = job.y
+      var pl = srv.getPlayerList().getPlayerByName(job.name)
+      var ps = pl ? pl.createCommandSourceStack().withPermission(4) : s
+      if (job.type === 'build') {
+        // fill avec source joueur (déjà dans islands dim, chunks garantis chargés)
+        var sz = CFG.islandSize
+        // ps = source du joueur déjà dans la dim îles (spectateur) → fill dans la bonne dimension
+        try { d.execute('fill ' + ix + ' ' + y + ' ' + iz + ' ' + (ix+sz) + ' ' + y + ' ' + (iz+sz) + ' minecraft:dirt', ps) } catch(e) { console.error('[island build fill] ' + e) }
+        try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (ix + sz/2) + ' ' + (iz + sz/2)) } catch(e) { console.error('[build wb center] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) { console.error('[build wb set] ' + e) }
+        try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
+        if (pl) { srv.runCommandSilent('gamemode survival ' + job.name); pl.tell(Text.green('Île créée !')) }
+      } else if (job.type === 'worldborder') {
+        var sz2 = CFG.islandSize
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (ix + sz2/2) + ' ' + (iz + sz2/2)) } catch(e) { console.error('[wb center] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) { console.error('[wb set] ' + e) }
+      } else if (job.type === 'respawn') {
+        var sz = CFG.islandSize
+        try { srv.runCommandSilent(tp(job.name, job.dim, job.ix + sz/2, job.y + 1, job.iz + sz/2)) } catch(e) { console.error('[island respawn tp] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (job.ix + sz/2) + ' ' + (job.iz + sz/2)) } catch(e) {}
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) {}
+        try { srv.runCommandSilent('execute in ' + job.dim + ' run forceload remove ' + job.ix + ' ' + job.iz) } catch(e) {}
+      } else if (job.type === 'resourceborder') {
+        try { applyResourceBorder(srv, job.rx, job.rz) } catch(e) { console.error('[resourceborder] ' + e) }
+      } else if (job.type === 'resourceland') {
+        var BlockPos = Java.loadClass('net.minecraft.core.BlockPos')
+        var bx = job.x, bz = job.z
+        var lvl = srv.overworld()
+        var safeY = CFG.resourceY
+        for (var scanY = 300; scanY > 0; scanY--) {
+          var bs = lvl.getBlockState(new BlockPos(bx, scanY, bz))
+          var bsStr = String(bs)
+          if (!bs.isAir() && bsStr.indexOf('water') < 0 && bsStr.indexOf('lava') < 0) {
+            safeY = scanY + 1
+            break
+          }
+        }
+        try { srv.runCommandSilent(tp(job.name, CFG.resourceDim, bx, safeY, bz)) } catch(e) { console.error('[resourceland tp] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run forceload remove ' + bx + ' ' + bz) } catch(e) {}
+        try { applyResourceBorder(srv, CFG.resourceX, CFG.resourceZ) } catch(e) { console.error('[resourceland border] ' + e) }
+      } else if (job.type === 'countdown') {
+        if (job.count > 0) {
+          showCountdown(event.server, job.count)
+          PENDING.push({ type: 'countdown', count: job.count - 1, ticks: 20 })
+        } else {
+          doResourceReset(event.server)
+        }
+      } else if (job.type === 'delete') {
+        // Découpage en tranches de Y pour rester sous la limite de 32768 blocs par fill
+        var dsz = CFG.islandSize
+        var footprint = (dsz + 1) * (dsz + 1)
+        var chunkH = Math.max(1, Math.floor(32768 / footprint))
+        var yMax = 320
+        for (var yy = y; yy <= yMax; yy += chunkH) {
+          var yTop = Math.min(yy + chunkH - 1, yMax)
+          try { d.execute('fill ' + ix + ' ' + yy + ' ' + iz + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+        }
+        try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[island delete tp] ' + e) }
+        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set 59999968') } catch(e) {}
+        if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
+      }
+    } catch(e) { console.error('[island job] ' + e) }
+  }
+  PENDING = keep
+})
+
+// ── Respawn sur l'île après la mort ──────────────────────────────────────────
+
+PlayerEvents.respawned(function(event) {
+  var p = event.player
+  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[respawn tp spawn] ' + e) }
+  applyProtections(p.server, '' + p.username)
+})
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+
+ServerEvents.loaded(function(event) {
+  event.server.runCommandSilent('gamerule announceAdvancements false')
+  event.server.runCommandSilent('gamerule keepInventory true')
+  try { event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set 59999968') } catch(e) {}
+  try { event.server.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set 59999968') } catch(e) {}
+})
+
+function applyProtections(srv, name) {
+  try { srv.runCommandSilent('attribute ' + name + ' minecraft:generic.fall_damage_multiplier base set 0') } catch(e) {}
+}
+
+PlayerEvents.loggedIn(function(event) {
+  var p = event.player
+  applyProtections(p.server, '' + p.username)
+  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
+  try { p.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set 59999968') } catch(e) { console.error('[loggedIn wb reset] ' + e) }
+})
+
+// ── Commandes ─────────────────────────────────────────────────────────────────
+
+// ── Fonctions reset ressource (appelées depuis resource_reset.js aussi) ───────
+
+function broadcast(srv, msg) {
+  var players = srv.getPlayerList().getPlayers()
+  for (var i = 0; i < players.size(); i++) players.get(i).tell(msg)
+}
+
+function applyResourceBorder(srv, rx, rz) {
+  try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder center ' + rx + ' ' + rz) } catch(e) { console.error('[resource border center] ' + e) }
+  try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder set ' + CFG.resourceBorderSize) } catch(e) { console.error('[resource border set] ' + e) }
+}
+
+function doResourceReset(srv) {
+  try {
+    var range = CFG.resourceRandomRange
+    var rx = Math.floor((Math.random() * 2 - 1) * range)
+    var rz = Math.floor((Math.random() * 2 - 1) * range)
+    console.info('[resource reset] nouvelles coords : ' + rx + ', ' + rz)
+    CFG.resourceX = rx
+    CFG.resourceZ = rz
+    try {
+      var data = srv.overworld().persistentData
+      data.putInt('resourceX', rx)
+      data.putInt('resourceZ', rz)
+    } catch(e) { console.error('[resource reset] persistentData : ' + e) }
+    try {
+      var d2 = srv.getCommands().getDispatcher()
+      var s2 = srv.createCommandSourceStack().withPermission(4)
+      var players = srv.getPlayerList().getPlayers()
+      for (var i = 0; i < players.size(); i++) {
+        var pl = players.get(i)
+        try {
+          if (getPlayerDim(pl).indexOf('overworld') >= 0) {
+            srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
+            pl.tell(Text.yellow('Le monde ressource se réinitialise, retour au spawn !'))
+          }
+        } catch(e2) { console.error('[resource reset] tp : ' + e2) }
+      }
+    } catch(e) { console.error('[resource reset] tp loop : ' + e) }
+    // Reset la bordure à max immédiatement : les joueurs au spawn ne voient plus les coins rouges
+    // La bordure 15000 sera reappliquée quand quelqu'un fera /resource
+    try {
+      srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder center 0 0')
+      srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder set 59999968')
+    } catch(e) { console.error('[resource reset] border reset : ' + e) }
+    try { broadcast(srv, Text.yellow('[Ressource] Monde réinitialisé ! Coords : ' + rx + ', ' + rz)) } catch(e) { console.error('[resource reset] broadcast : ' + e) }
+  } catch(e) { console.error('[resource reset] FATAL : ' + e) }
+}
+
+function showCountdown(srv, n) {
+  var color = n <= 2 ? 'red' : (n === 3 ? 'gold' : 'yellow')
+  var titleJson = '{"text":"' + n + '","bold":true,"color":"' + color + '"}'
+  var subJson   = '{"text":"Reset du monde ressource !","color":"yellow"}'
+  try { srv.runCommandSilent('execute as @a[dimension=' + CFG.resourceDim + '] run title @s times 0 25 5') } catch(e) {}
+  try { srv.runCommandSilent('execute as @a[dimension=' + CFG.resourceDim + '] run title @s subtitle ' + subJson) } catch(e) {}
+  try { srv.runCommandSilent('execute as @a[dimension=' + CFG.resourceDim + '] run title @s title '    + titleJson) } catch(e) {}
+}
+
+function startResourceCountdown(srv) {
+  showCountdown(srv, 5)
+  PENDING.push({ type: 'countdown', count: 4, ticks: 20 })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+
+  // /spawn
+  event.register(C.literal('spawn').executes(function(ctx) {
+    var p = ctx.source.player
+    if (!p) return 0
+    try {
+      ctx.source.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
+      ctx.source.server.runCommandSilent('worldborder set 59999968')
+      p.tell(Text.green('Téléporté au spawn !'))
+    } catch(e) { p.tell(Text.red('Erreur spawn : ' + e)) }
+    return 1
+  }))
+
+  // /resource
+  event.register(
+    C.literal('resource')
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var RTP_CD = 10 * 60 * 20
+        var lastRtp = p.persistentData.getInt('lastRtpTick')
+        var now = ctx.source.server.tickCount
+        var elapsed = now - lastRtp
+        if (elapsed >= 0 && elapsed < RTP_CD) {
+          var secsLeft = Math.ceil((RTP_CD - elapsed) / 20)
+          var m = Math.floor(secsLeft / 60), sec = secsLeft % 60
+          p.tell(Text.red('Cooldown /resource : encore ' + m + 'm ' + (sec < 10 ? '0' : '') + sec + 's'))
+          return 1
+        }
+        p.persistentData.putInt('lastRtpTick', now)
+        var half = CFG.resourceBorderSize / 2
+        var rx = CFG.resourceX + Math.floor((Math.random() * 2 - 1) * half)
+        var rz = CFG.resourceZ + Math.floor((Math.random() * 2 - 1) * half)
+        try {
+          ctx.source.server.runCommandSilent('execute in ' + CFG.resourceDim + ' run forceload add ' + rx + ' ' + rz)
+          PENDING.push({ type: 'resourceland', name: '' + p.username, x: rx, z: rz, ticks: 20 })
+          p.tell(Text.yellow('Chargement de la zone ressource...'))
+        } catch(e) { p.tell(Text.red('Erreur resource : ' + e)) }
+        return 1
+      })
+      .then(
+        C.literal('reset')
+          .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
+          .executes(function(ctx) {
+            startResourceCountdown(ctx.source.server)
+            return 1
+          })
+      )
+  )
+
+  // /rtp — tp aléatoire dans la zone ressource (uniquement si déjà dans le monde ressource)
+  event.register(C.literal('rtp').executes(function(ctx) {
+    var p = ctx.source.player
+    if (!p) return 0
+    if (getPlayerDim(p).indexOf('overworld') < 0) {
+      p.tell(Text.red('Vous devez être dans le monde ressource pour utiliser /rtp.'))
+      return 1
+    }
+    var RTP_CD = 10 * 60 * 20
+    var lastRtp = p.persistentData.getInt('lastRtpTick')
+    var now = ctx.source.server.tickCount
+    var elapsed = now - lastRtp
+    if (elapsed >= 0 && elapsed < RTP_CD) {
+      var secsLeft = Math.ceil((RTP_CD - elapsed) / 20)
+      var m = Math.floor(secsLeft / 60), sec = secsLeft % 60
+      p.tell(Text.red('Cooldown /rtp : encore ' + m + 'm ' + (sec < 10 ? '0' : '') + sec + 's'))
+      return 1
+    }
+    p.persistentData.putInt('lastRtpTick', now)
+    var half = CFG.resourceBorderSize / 2
+    var rx = CFG.resourceX + Math.floor((Math.random() * 2 - 1) * half)
+    var rz = CFG.resourceZ + Math.floor((Math.random() * 2 - 1) * half)
+    try {
+      ctx.source.server.runCommandSilent('execute in ' + CFG.resourceDim + ' run forceload add ' + rx + ' ' + rz)
+      PENDING.push({ type: 'resourceland', name: '' + p.username, x: rx, z: rz, ticks: 20 })
+      p.tell(Text.yellow('Chargement de la zone...'))
+    } catch(e) { p.tell(Text.red('Erreur /rtp : ' + e)) }
+    return 1
+  }))
+
+  // /is  |  /is create  |  /is delete
+  event.register(
+    C.literal('is')
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+        var parts = str ? str.split(':') : []
+        var ix = parts.length === 2 ? parseInt(parts[0]) : NaN
+        var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
+        if (!isNaN(ix) && !isNaN(iz)) {
+          try {
+            ctx.source.server.runCommandSilent(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2))
+            PENDING.push({ type: 'worldborder', ix: ix, iz: iz, name: '' + p.username, ticks: 5 })
+            p.tell(Text.green('Bienvenue sur votre île !'))
+          } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
+        } else {
+          p.tell(Text.yellow("Vous n'avez pas encore d'île."))
+          p.tell(Text.aqua('Faites "/is create" pour en créer une !'))
+        }
+        return 1
+      })
+      .then(C.literal('delete').executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+        var parts = str ? str.split(':') : []
+        var ix = parts.length === 2 ? parseInt(parts[0]) : NaN
+        var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
+        if (isNaN(ix) || isNaN(iz)) {
+          p.tell(Text.red("Vous n'avez pas d'île à supprimer."))
+          return 1
+        }
+        try {
+          var dim = CFG.islandDim
+          var src = ctx.source.withPermission(4)
+          var disp = ctx.source.server.getCommands().getDispatcher()
+          // Téléporter sur l'île pour charger les chunks, puis fill via pending job
+          p.server.runCommandSilent(tp(p.username, dim, ix + CFG.islandSize/2, CFG.islandFloorY + 50, iz + CFG.islandSize/2))
+          p.persistentData.remove('island')
+          PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40 })
+          p.tell(Text.yellow('Suppression de l\'île en cours...'))
+        } catch(e) {
+          console.error('[/is delete] ' + e)
+          p.tell(Text.red('Erreur /is delete : ' + e))
+        }
+        return 1
+      }))
+      .then(C.literal('create').executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+        var parts = str ? str.split(':') : []
+        if (parts.length === 2 && !isNaN(parseInt(parts[0]))) {
+          p.tell(Text.red('Vous avez déjà une île. Faites "/is" pour y aller.'))
+          return 1
+        }
+        try {
+          var overworld = ctx.source.server.overworld()
+          var slot = overworld.persistentData.getInt('islandCounter')
+          overworld.persistentData.putInt('islandCounter', slot + 1)
+          var sc = spiralCoords(slot)
+          var ix2 = CFG.islandStartX + sc[0] * CFG.islandSpacing
+          var iz2 = CFG.islandStartZ + sc[1] * CFG.islandSpacing
+          p.persistentData.putString('island', ix2 + ':' + iz2)
+          p.tell(Text.yellow('Génération de votre île...'))
+
+          var dim = CFG.islandDim
+          var src = ctx.source.withPermission(4)
+          var disp = ctx.source.server.getCommands().getDispatcher()
+
+          // Spectateur = immunité totale + présence dans la dim pour charger les chunks
+          ctx.source.server.runCommandSilent('gamemode spectator ' + p.username)
+          disp.execute(tp(p.username, dim, ix2 + CFG.islandSize/2, CFG.islandFloorY + 50, iz2 + CFG.islandSize/2), src)
+
+          // Construire la plateforme 2s plus tard (chunks chargés), puis remettre en survie
+          PENDING.push({ type: 'build', ix: ix2, iz: iz2, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40 })
+        } catch(e) {
+          console.error('[/is create] ' + e)
+          p.tell(Text.red('Erreur /is create : ' + e))
+        }
+        return 1
+      }))
+      .then(C.literal('reset')
+        .requires(function(src) { return src.hasPermission(4) })
+        .executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          p.persistentData.remove('island')
+          p.tell(Text.red('[DEBUG] Données île supprimées.'))
+          return 1
+        }))
+      .then(C.literal('purge')
+        .requires(function(src) { return src.hasPermission(4) })
+        .executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          ctx.source.server.overworld().persistentData.putInt('islandCounter', 0)
+          p.tell(Text.red('[DEBUG] Compteur îles remis à 0.'))
+          return 1
+        }))
+  )
+})
+
+// ── Commande /role ────────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  var StringArgumentType = Java.loadClass('com.mojang.brigadier.arguments.StringArgumentType')
+
+  event.register(
+    C.literal('role')
+      .requires(function(src) { return src.hasPermission(4) })
+      .then(
+        C.literal('set')
+          .then(
+            C.argument('joueur', StringArgumentType.word())
+              .then(
+                C.literal('admin').executes(function(ctx) {
+                  var src = ctx.source
+                  var name = StringArgumentType.getString(ctx, 'joueur')
+                  var pl = src.server.getPlayerList().getPlayerByName(name)
+                  if (pl) {
+                    pl.persistentData.putString('role', 'admin')
+                    try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
+                    try { src.server.runCommandSilent('team join cg_admin ' + name) } catch(e) {}
+                    pl.tell(Text.green('Vous êtes maintenant admin.'))
+                    src.sendSuccess(Text.green(name + ' → admin'), true)
+                  } else {
+                    src.sendFailure(Text.red(name + ' n\'est pas connecté.'))
+                  }
+                  return 1
+                })
+              )
+              .then(
+                C.literal('helper').executes(function(ctx) {
+                  var src = ctx.source
+                  var name = StringArgumentType.getString(ctx, 'joueur')
+                  var pl = src.server.getPlayerList().getPlayerByName(name)
+                  if (pl) {
+                    pl.persistentData.putString('role', 'helper')
+                    try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
+                    try { src.server.runCommandSilent('team join cg_helper ' + name) } catch(e) {}
+                    pl.tell(Text.aqua('Vous êtes maintenant helper.'))
+                    src.sendSuccess(Text.aqua(name + ' → helper'), true)
+                  } else {
+                    src.sendFailure(Text.red(name + ' n\'est pas connecté.'))
+                  }
+                  return 1
+                })
+              )
+              .then(
+                C.literal('joueur').executes(function(ctx) {
+                  var src = ctx.source
+                  var name = StringArgumentType.getString(ctx, 'joueur')
+                  var pl = src.server.getPlayerList().getPlayerByName(name)
+                  if (pl) {
+                    pl.persistentData.remove('role')
+                    try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
+                    pl.tell(Text.yellow('Votre rôle a été réinitialisé.'))
+                    src.sendSuccess(Text.yellow(name + ' → joueur'), true)
+                  } else {
+                    src.sendFailure(Text.red(name + ' n\'est pas connecté.'))
+                  }
+                  return 1
+                })
+              )
+          )
+      )
+      .then(
+        C.literal('get')
+          .then(
+            C.argument('joueur', StringArgumentType.word())
+              .executes(function(ctx) {
+                var src = ctx.source
+                var name = StringArgumentType.getString(ctx, 'joueur')
+                var pl = src.server.getPlayerList().getPlayerByName(name)
+                if (pl) {
+                  var role = pl.persistentData.contains('role') ? pl.persistentData.getString('role') : 'joueur'
+                  src.sendSuccess(Text.aqua(name + ' : ' + role), false)
+                } else {
+                  src.sendFailure(Text.red(name + ' n\'est pas connecté.'))
+                }
+                return 1
+              })
+          )
+      )
+  )
+})
+
+// ── Commande /ec ─────────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  var ChestMenu          = Java.loadClass('net.minecraft.world.inventory.ChestMenu')
+  var SimpleMenuProvider = Java.loadClass('net.minecraft.world.SimpleMenuProvider')
+  var Component          = Java.loadClass('net.minecraft.network.chat.Component')
+
+  event.register(
+    C.literal('ec')
+      .requires(function(src) { return src.hasPermission(4) })
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var title = Component.literal('Ender Chest')
+        p.openMenu(new SimpleMenuProvider(function(id, inv, pl) {
+          return ChestMenu.threeRows(id, inv, pl.getEnderChestInventory())
+        }, title))
+        return 1
+      })
+  )
+})
+
+// ── Commande /pc (Cobblemon) — restriction admin ──────────────────────────────
+// On enregistre le même literal sans .executes() : Brigadier merge les deux nœuds
+// et garde l'implémentation Cobblemon, mais applique notre .requires().
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  event.register(
+    C.literal('pc')
+      .requires(function(src) { return src.hasPermission(4) })
+  )
+})
+
+// ── Protection spawn ──────────────────────────────────────────────────────────
+
+function isAdmin(player) {
+  return player && player.persistentData.contains('role') && player.persistentData.getString('role') === 'admin'
+}
+
+BlockEvents.broken(function(event) {
+  if (String(event.block.level.dimension).indexOf('kubejs:spawn') >= 0) {
+    if (!isAdmin(event.player)) {
+      event.cancel()
+      if (event.player) event.player.tell(Text.red('Zone protégée.'))
+    }
+  }
+})
+
+BlockEvents.placed(function(event) {
+  if (String(event.block.level.dimension).indexOf('kubejs:spawn') >= 0) {
+    if (!isAdmin(event.player)) {
+      event.cancel()
+      if (event.player) event.player.tell(Text.red('Zone protégée.'))
+    }
+  }
+})

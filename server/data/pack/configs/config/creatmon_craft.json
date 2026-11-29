@@ -1,0 +1,36 @@
+{
+  "nextResetAt": 1795909781263,
+  "targets": [
+    {
+      "itemId": "create:zinc_ingot",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:mechanical_piston",
+      "quantity": 16,
+      "difficulty": "MODERE"
+    },
+    {
+      "itemId": "create:copper_sheet",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:sturdy_sheet",
+      "quantity": 16,
+      "difficulty": "MODERE"
+    },
+    {
+      "itemId": "create:rose_quartz",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:cogwheel",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    }
+  ],
+  "completions": {}
+}

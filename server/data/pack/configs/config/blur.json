@@ -1,0 +1,19 @@
+{
+  "configVersion": 2,
+  "blurContainers": true,
+  "blurTitleScreen": false,
+  "darkenTitleScreen": false,
+  "excludedScreens": ["net.irisshaders.iris.gui.screen.ShaderPackScreen"],
+  "forceEnabledScreens": ["dev.emi.emi.screen.RecipeScreen", "mezz.jei.gui.recipes.RecipesGui"],
+  "forceDisabledScreens": [],
+  "useGradient": true,
+  "gradientStart": "#000000",
+  "gradientStartAlpha": 160,
+  "gradientEnd": "#000000",
+  "gradientEndAlpha": 160,
+  "gradientRotation": 0,
+  "rainbowMode": false,
+  "fadeTimeMillis": 300,
+  "fadeOutTimeMillis": 300,
+  "animationCurve": "FLAT"
+}

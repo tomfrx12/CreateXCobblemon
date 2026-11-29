@@ -1,0 +1,10 @@
+{
+  "_aide": "Commande lancée par chaque bouton du /menu, sans le /. Laisser vide = « Bientôt disponible ». Puis /menu reload.",
+  "grade": "Admin",
+  "buttons": {
+    "island": "is",
+    "warps": "warps",
+    "prestige": "",
+    "stats": "stats"
+  }
+}

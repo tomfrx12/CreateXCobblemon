@@ -1,0 +1,22 @@
+services:
+  createxcobblemon:
+    image: nginx:alpine
+    container_name: createxcobblemon
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./data/pack:/srv/pack:ro
+      - ./www:/srv/www:ro
+      - ./launcher:/srv/launcher:ro
+    networks:
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.createxcobblemon.rule=Host(`createxcobblemon-launcher.tom-fourneaux.fr`)
+      - traefik.http.routers.createxcobblemon.entrypoints=websecure
+      - traefik.http.routers.createxcobblemon.tls.certresolver=letsencrypt
+      - traefik.http.services.createxcobblemon.loadbalancer.server.port=80
+
+networks:
+  traefik:
+    external: true
