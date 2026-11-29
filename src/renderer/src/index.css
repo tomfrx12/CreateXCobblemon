@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    @apply h-full w-full overflow-hidden;
+    @apply bg-slate-900 text-slate-100;
+  }
+  * {
+    @apply select-none;
+  }
+  input, textarea {
+    @apply select-text;
+  }
+}
+
+/* Barre de défilement custom */
+::-webkit-scrollbar {
+  @apply w-1.5;
+}
+::-webkit-scrollbar-track {
+  @apply bg-slate-800;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-600 rounded-full;
+}
