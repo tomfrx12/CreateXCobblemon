@@ -102,7 +102,15 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       },
       overrides: {
         gameDirectory: gameDir,
-        assetRoot: assetsDir
+        assetRoot: assetsDir,
+        // NeoForge 21.x requires these JVM flags for internal reflection access
+        jvmOptions: [
+          '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED',
+          '--add-opens', 'java.base/java.util.jar=ALL-UNNAMED',
+          '--add-opens', 'java.base/jdk.internal.loader=ALL-UNNAMED',
+          '--add-opens', 'java.base/java.net=ALL-UNNAMED',
+          '--add-opens', 'java.base/sun.security.util=ALL-UNNAMED',
+        ]
       }
     })
 
