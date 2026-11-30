@@ -65,20 +65,21 @@ ServerEvents.tick(function(event) {
         var sz = CFG.islandSize
         // ps = source du joueur déjà dans la dim îles (spectateur) → fill dans la bonne dimension
         try { d.execute('fill ' + ix + ' ' + y + ' ' + iz + ' ' + (ix+sz) + ' ' + y + ' ' + (iz+sz) + ' minecraft:dirt', ps) } catch(e) { console.error('[island build fill] ' + e) }
+        // Murs barrier autour de l'île (y=y à y=319) — 4 murs, chacun < 32768 blocs
+        var wallTop = 319
+        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + (iz-1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz-1)    + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier N] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + (iz+sz+1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz+1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier S] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + iz + ' ' + (ix-1)    + ' ' + wallTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier O] ' + e) }
+        try { d.execute('fill ' + (ix+sz+1) + ' ' + y + ' ' + iz + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier E] ' + e) }
         try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (ix + sz/2) + ' ' + (iz + sz/2)) } catch(e) { console.error('[build wb center] ' + e) }
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) { console.error('[build wb set] ' + e) }
         try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
         if (pl) { srv.runCommandSilent('gamemode survival ' + job.name); pl.tell(Text.green('Île créée !')) }
       } else if (job.type === 'worldborder') {
-        var sz2 = CFG.islandSize
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (ix + sz2/2) + ' ' + (iz + sz2/2)) } catch(e) { console.error('[wb center] ' + e) }
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) { console.error('[wb set] ' + e) }
+        // worldborder per-island supprimée — une worldborder globale (max) est utilisée pour toute la dim
+        // le check de position par tick empêche les joueurs de quitter leur île
       } else if (job.type === 'respawn') {
         var sz = CFG.islandSize
         try { srv.runCommandSilent(tp(job.name, job.dim, job.ix + sz/2, job.y + 1, job.iz + sz/2)) } catch(e) { console.error('[island respawn tp] ' + e) }
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder center ' + (job.ix + sz/2) + ' ' + (job.iz + sz/2)) } catch(e) {}
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set ' + CFG.islandBorderSize) } catch(e) {}
         try { srv.runCommandSilent('execute in ' + job.dim + ' run forceload remove ' + job.ix + ' ' + job.iz) } catch(e) {}
       } else if (job.type === 'resourceborder') {
         try { applyResourceBorder(srv, job.rx, job.rz) } catch(e) { console.error('[resourceborder] ' + e) }
@@ -106,17 +107,17 @@ ServerEvents.tick(function(event) {
           doResourceReset(event.server)
         }
       } else if (job.type === 'delete') {
-        // Découpage en tranches de Y pour rester sous la limite de 32768 blocs par fill
+        // Découpage en tranches de Y pour rester sous la limite de 32768 blocs par fill.
+        // La zone est étendue de 1 bloc de chaque côté (ix-1 à ix+sz+1) pour supprimer aussi les murs barrier.
         var dsz = CFG.islandSize
-        var footprint = (dsz + 1) * (dsz + 1)
+        var footprint = (dsz + 3) * (dsz + 3)  // +2 pour les 2 murs barrier de chaque côté
         var chunkH = Math.max(1, Math.floor(32768 / footprint))
-        var yMax = 320
+        var yMax = 319
         for (var yy = y; yy <= yMax; yy += chunkH) {
           var yTop = Math.min(yy + chunkH - 1, yMax)
-          try { d.execute('fill ' + ix + ' ' + yy + ' ' + iz + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+          try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz+1) + ' ' + yTop + ' ' + (iz+dsz+1) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
         }
         try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[island delete tp] ' + e) }
-        try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set 59999968') } catch(e) {}
         if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
       }
     } catch(e) { console.error('[island job] ' + e) }
@@ -137,7 +138,10 @@ PlayerEvents.respawned(function(event) {
 ServerEvents.loaded(function(event) {
   event.server.runCommandSilent('gamerule announceAdvancements false')
   event.server.runCommandSilent('gamerule keepInventory true')
-  try { event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set 59999968') } catch(e) {}
+  try {
+    event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder center ' + CFG.spawnX + ' ' + CFG.spawnZ)
+    event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set ' + CFG.spawnBorderSize)
+  } catch(e) {}
   try { event.server.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set 59999968') } catch(e) {}
 })
 
@@ -145,11 +149,39 @@ function applyProtections(srv, name) {
   try { srv.runCommandSilent('attribute ' + name + ' minecraft:generic.fall_damage_multiplier base set 0') } catch(e) {}
 }
 
+// ── Confinement par position (remplace la worldborder per-île) ───────────────
+// Vérifie chaque seconde que les joueurs dans la dim îles restent dans leur zone.
+
+ServerEvents.tick(function(event) {
+  if (event.server.tickCount % 20 !== 0) return
+  var srv = event.server
+  var players = srv.getPlayerList().getPlayers()
+  for (var i = 0; i < players.size(); i++) {
+    var pl = players.get(i)
+    try {
+      if (String(pl.level.dimension).indexOf('islands') < 0) continue
+      var str = pl.persistentData.contains('island') ? pl.persistentData.getString('island') : ''
+      if (!str) continue
+      var parts = str.split(':')
+      if (parts.length !== 2) continue
+      var ix = parseInt(parts[0]), iz = parseInt(parts[1])
+      if (isNaN(ix) || isNaN(iz)) continue
+      var sz = CFG.islandSize
+      var margin = 3
+      var px = pl.x, pz = pl.z
+      if (px < ix - margin || px > ix + sz + margin || pz < iz - margin || pz > iz + sz + margin) {
+        try { srv.runCommandSilent(tp(pl.username, CFG.islandDim, ix + sz/2, CFG.islandFloorY + 1, iz + sz/2)) } catch(e) {}
+        pl.tell(Text.red('Vous ne pouvez pas quitter votre île !'))
+      }
+    } catch(e) {}
+  }
+})
+
 PlayerEvents.loggedIn(function(event) {
   var p = event.player
   applyProtections(p.server, '' + p.username)
   try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
-  try { p.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set 59999968') } catch(e) { console.error('[loggedIn wb reset] ' + e) }
+  try { p.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set ' + CFG.spawnBorderSize) } catch(e) { console.error('[loggedIn wb reset] ' + e) }
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────
@@ -228,7 +260,6 @@ ServerEvents.commandRegistry(function(event) {
     if (!p) return 0
     try {
       ctx.source.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
-      ctx.source.server.runCommandSilent('worldborder set 59999968')
       p.tell(Text.green('Téléporté au spawn !'))
     } catch(e) { p.tell(Text.red('Erreur spawn : ' + e)) }
     return 1
@@ -314,7 +345,6 @@ ServerEvents.commandRegistry(function(event) {
         if (!isNaN(ix) && !isNaN(iz)) {
           try {
             ctx.source.server.runCommandSilent(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2))
-            PENDING.push({ type: 'worldborder', ix: ix, iz: iz, name: '' + p.username, ticks: 5 })
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {

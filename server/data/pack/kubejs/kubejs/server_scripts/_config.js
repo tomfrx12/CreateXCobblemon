@@ -11,8 +11,9 @@ var CFG = {
 
   // ── Spawn ────────────────────────────────────────────
   spawnX: 0,
-  spawnY: 2,
+  spawnY: 102,
   spawnZ: 0,
+  spawnBorderSize: 100000,  // diamètre de la zone spawn
 
   // ── Monde ressource ──────────────────────────────────
   resourceX: 0,         // mis à jour dynamiquement au reset (ne pas changer à la main)
@@ -30,7 +31,7 @@ var CFG = {
   islandStartZ:  0,     // centre de la spirale (Z de la première île)
 
   // ── Worldborder ───────────────────────────────────────
-  // doit valoir islandSize + 1 pour englober exactement la plateforme
+  // islandBorderSize conservé pour référence mais plus utilisé (remplacé par des blocs barrier)
   islandBorderSize: 49,
 
 }

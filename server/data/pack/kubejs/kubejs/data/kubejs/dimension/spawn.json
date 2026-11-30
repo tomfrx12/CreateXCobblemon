@@ -5,7 +5,7 @@
     "settings": {
       "layers": [
         { "block": "minecraft:bedrock", "height": 1 },
-        { "block": "minecraft:water", "height": 1 }
+        { "block": "minecraft:water", "height": 100 }
       ],
       "biome": "minecraft:the_void",
       "features": false,
