@@ -2,29 +2,37 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { homedir } from 'os'
 
+const INSTALL_CANDIDATES = [
+  (home: string) => join(home, 'curseforge', 'minecraft', 'Install'),
+  (home: string) => join(home, 'AppData', 'Roaming', '.minecraft'),
+  (home: string) => join(home, 'AppData', 'Roaming', 'PrismLauncher'),
+  (home: string) => join(home, 'AppData', 'Roaming', 'MultiMC'),
+  (home: string) => join(home, 'AppData', 'Roaming', 'ATLauncher'),
+]
+
+// Returns the Minecraft install root that has a proper versions/ + assets/ structure.
+// Used as MCLC root so we reuse the already-patched NeoForge jar instead of downloading
+// a wrapper-only jar that lacks the Minecraft classes.
+export function detectInstallDir(): string | null {
+  const home = homedir()
+  for (const fn of INSTALL_CANDIDATES) {
+    const dir = fn(home)
+    if (existsSync(join(dir, 'assets', 'indexes')) && existsSync(join(dir, 'versions'))) {
+      console.log('[install-detect] Found install at:', dir)
+      return dir
+    }
+  }
+  return null
+}
+
 export function detectAssetsDir(): string | null {
   const home = homedir()
-
-  const candidates = [
-    // CurseForge
-    join(home, 'curseforge', 'minecraft', 'Install', 'assets'),
-    // Official Minecraft launcher (AppData/Roaming)
-    join(home, 'AppData', 'Roaming', '.minecraft', 'assets'),
-    // Prism Launcher
-    join(home, 'AppData', 'Roaming', 'PrismLauncher', 'assets'),
-    // MultiMC
-    join(home, 'AppData', 'Roaming', 'MultiMC', 'assets'),
-    // ATLauncher
-    join(home, 'AppData', 'Roaming', 'ATLauncher', 'assets'),
-  ]
-
-  for (const candidate of candidates) {
-    // Un vrai dossier assets contient un sous-dossier indexes/
+  for (const fn of INSTALL_CANDIDATES) {
+    const candidate = join(fn(home), 'assets')
     if (existsSync(join(candidate, 'indexes'))) {
       console.log('[assets-detect] Found assets at:', candidate)
       return candidate
     }
   }
-
   return null
 }

@@ -6,7 +6,7 @@ import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
 import { detectJava } from './java-detect'
-import { detectAssetsDir } from './assets-detect'
+import { detectAssetsDir, detectInstallDir } from './assets-detect'
 
 export type StatusCallback = (status: LaunchStatus) => void
 
@@ -86,6 +86,10 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     return
   }
 
+  // Use the existing launcher install as MCLC root so we reuse the patched NeoForge jar
+  // (the jar MCLC would download lacks Minecraft classes — only the installed one is complete)
+  const installDir = detectInstallDir() ?? gameDir
+
   onStatus({ type: 'launching' })
 
   launcher = new Client()
@@ -109,19 +113,18 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   })
 
   try {
-    const neoforgeJvmArgs = await getNeoForgeJvmArgs(gameDir, 'neoforge-21.1.266')
+    const neoforgeJvmArgs = await getNeoForgeJvmArgs(installDir, 'neoforge-21.1.266')
 
     launcher.on('arguments', (args: string[]) => {
-      // Resolve ${classpath} in NeoForge JVM args (-DlegacyClassPath etc.)
-      // MCLC computes the classpath for -cp but never substitutes it elsewhere
+      // Resolve variables MCLC leaves unsubstituted in NeoForge JVM args
       const cpIndex = args.indexOf('-cp')
       const classpath = cpIndex !== -1 ? (args[cpIndex + 1] ?? '') : ''
-      if (classpath) {
-        for (let i = 0; i < args.length; i++) {
-          if (typeof args[i] === 'string' && args[i].includes('${classpath}')) {
-            args[i] = args[i].replace(/\$\{classpath\}/g, classpath)
-          }
-        }
+      for (let i = 0; i < args.length; i++) {
+        if (typeof args[i] !== 'string') continue
+        let v = args[i] as string
+        if (classpath) v = v.replace(/\$\{classpath\}/g, classpath)
+        v = v.replace(/\$\{version_name\}/g, 'neoforge-21.1.266')
+        args[i] = v
       }
       appendFile(logFile, `[ARGS] ${args.join(' ')}\n`).catch(() => {})
     })
@@ -134,7 +137,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         name: profile.name,
         user_properties: {}
       },
-      root: gameDir,
+      root: installDir,
       javaPath: javaPath !== 'java' && javaPath !== 'javaw' ? javaPath : undefined,
       version: {
         number: '1.21.1',
