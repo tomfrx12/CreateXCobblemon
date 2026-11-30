@@ -1,7 +1,7 @@
 import { Client } from 'minecraft-launcher-core'
 import { app } from 'electron'
 import { join } from 'path'
-import { ensureDir, copyFile, pathExists } from 'fs-extra'
+import { ensureDir, copyFile, pathExists, appendFile } from 'fs-extra'
 import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
@@ -58,8 +58,12 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
 
   launcher = new Client()
 
+  const logFile = join(gameDir, '.launcher', 'java-output.log')
+  await appendFile(logFile, `\n--- Launch ${new Date().toISOString()} ---\nassetsDir: ${assetsDir}\njavaPath: ${javaPath}\n`)
+
   launcher.on('data', (data: string) => {
     console.log('[MC]', data)
+    appendFile(logFile, data + '\n').catch(() => {})
   })
 
   launcher.on('close', (code: number) => {
