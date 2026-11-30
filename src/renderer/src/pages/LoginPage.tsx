@@ -17,7 +17,14 @@ export function LoginPage({ onLogin }: Props): JSX.Element {
       const profile = await window.api.auth.login()
       onLogin(profile)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur de connexion')
+      const msg = err instanceof Error ? err.message : 'Erreur de connexion'
+      if (msg.includes('error.auth.minecraft.profile')) {
+        setError('Ce compte Microsoft ne possède pas Minecraft Java Edition, ou le profil Minecraft n\'a pas encore été créé.')
+      } else if (msg.includes('closed') || msg.includes('cancel') || msg.includes('abort')) {
+        setError('Connexion annulée.')
+      } else {
+        setError(msg)
+      }
     } finally {
       setLoading(false)
     }
