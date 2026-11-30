@@ -30,9 +30,9 @@ async function getNeoForgeJvmArgs(gameDir: string, neoforgeVersion: string): Pro
 
     for (const v of values) {
       if (typeof v !== 'string') continue
-      // Skip args MCLC already handles
-      if (v.includes('${classpath}') || v.includes('${natives_directory}') ||
-          v.includes('${launcher_') || v.startsWith('-Xmx') || v.startsWith('-Xms') ||
+      // Skip args MCLC already handles — keep ${classpath} ones, resolved later in 'arguments' event
+      if (v.includes('${natives_directory}') || v.includes('${launcher_') ||
+          v.startsWith('-Xmx') || v.startsWith('-Xms') ||
           v.startsWith('-Xss') || v === '-cp') continue
       result.push(
         v
@@ -112,7 +112,17 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     const neoforgeJvmArgs = await getNeoForgeJvmArgs(gameDir, 'neoforge-21.1.266')
 
     launcher.on('arguments', (args: string[]) => {
-      console.log('[MCLC] Arguments:', args.slice(0, 5).join(' ') + '...')
+      // Resolve ${classpath} in NeoForge JVM args (-DlegacyClassPath etc.)
+      // MCLC computes the classpath for -cp but never substitutes it elsewhere
+      const cpIndex = args.indexOf('-cp')
+      const classpath = cpIndex !== -1 ? (args[cpIndex + 1] ?? '') : ''
+      if (classpath) {
+        for (let i = 0; i < args.length; i++) {
+          if (typeof args[i] === 'string' && args[i].includes('${classpath}')) {
+            args[i] = args[i].replace(/\$\{classpath\}/g, classpath)
+          }
+        }
+      }
       appendFile(logFile, `[ARGS] ${args.join(' ')}\n`).catch(() => {})
     })
 
