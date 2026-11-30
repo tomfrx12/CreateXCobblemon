@@ -6,6 +6,7 @@ import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
 import { detectJava } from './java-detect'
+import { detectAssetsDir } from './assets-detect'
 
 export type StatusCallback = (status: LaunchStatus) => void
 
@@ -43,6 +44,15 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
 
   await ensureDir(gameDir)
   await ensureServersdat(gameDir)
+
+  const assetsDir = detectAssetsDir()
+  if (!assetsDir) {
+    onStatus({
+      type: 'error',
+      message: 'Assets Minecraft introuvables. Lance Minecraft au moins une fois depuis CurseForge ou le launcher officiel.'
+    })
+    return
+  }
 
   onStatus({ type: 'launching' })
 
@@ -87,7 +97,8 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         min: Math.min(1024, maxMem)
       },
       overrides: {
-        gameDirectory: gameDir
+        gameDirectory: gameDir,
+        assetRoot: assetsDir
       }
     })
 
