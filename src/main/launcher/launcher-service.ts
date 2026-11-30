@@ -34,7 +34,11 @@ async function getNeoForgeJvmArgs(gameDir: string, neoforgeVersion: string): Pro
       if (v.includes('${classpath}') || v.includes('${natives_directory}') ||
           v.includes('${launcher_') || v.startsWith('-Xmx') || v.startsWith('-Xms') ||
           v.startsWith('-Xss') || v === '-cp') continue
-      result.push(v.replace(/\$\{library_directory\}/g, libraryDir))
+      result.push(
+        v
+          .replace(/\$\{library_directory\}/g, libraryDir)
+          .replace(/\$\{classpath_separator\}/g, process.platform === 'win32' ? ';' : ':')
+      )
     }
   }
 
