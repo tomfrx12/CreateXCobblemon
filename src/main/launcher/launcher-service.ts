@@ -1,7 +1,7 @@
 import { Client } from 'minecraft-launcher-core'
 import { app } from 'electron'
 import { join } from 'path'
-import { ensureDir, copyFile, pathExists, appendFile } from 'fs-extra'
+import { ensureDir, copyFile, pathExists, appendFile, readFile } from 'fs-extra'
 import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
@@ -12,6 +12,34 @@ export type StatusCallback = (status: LaunchStatus) => void
 
 let gameProcess: ChildProcess | null = null
 let launcher: Client | null = null
+
+// MCLC 3.x ignores arguments.jvm from version.json — NeoForge 21.x needs those args
+// (module path -p, --add-modules, -DlibraryDirectory, etc.) to bootstrap correctly.
+async function getNeoForgeJvmArgs(gameDir: string, neoforgeVersion: string): Promise<string[]> {
+  const versionJsonPath = join(gameDir, 'versions', neoforgeVersion, `${neoforgeVersion}.json`)
+  if (!await pathExists(versionJsonPath)) return []
+
+  const versionJson = JSON.parse(await readFile(versionJsonPath, 'utf8'))
+  const libraryDir = join(gameDir, 'libraries')
+  const result: string[] = []
+
+  for (const arg of (versionJson.arguments?.jvm ?? [])) {
+    const values: unknown[] = typeof arg === 'string'
+      ? [arg]
+      : Array.isArray(arg?.value) ? arg.value : arg?.value ? [arg.value] : []
+
+    for (const v of values) {
+      if (typeof v !== 'string') continue
+      // Skip args MCLC already handles
+      if (v.includes('${classpath}') || v.includes('${natives_directory}') ||
+          v.includes('${launcher_') || v.startsWith('-Xmx') || v.startsWith('-Xms') ||
+          v.startsWith('-Xss') || v === '-cp') continue
+      result.push(v.replace(/\$\{library_directory\}/g, libraryDir))
+    }
+  }
+
+  return result
+}
 
 async function ensureServersdat(gameDir: string): Promise<void> {
   const dest = join(gameDir, 'servers.dat')
@@ -77,8 +105,11 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   })
 
   try {
+    const neoforgeJvmArgs = await getNeoForgeJvmArgs(gameDir, 'neoforge-21.1.266')
+
     launcher.on('arguments', (args: string[]) => {
       console.log('[MCLC] Arguments:', args.slice(0, 5).join(' ') + '...')
+      appendFile(logFile, `[ARGS] ${args.join(' ')}\n`).catch(() => {})
     })
 
     const proc = await launcher.launch({
@@ -100,13 +131,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         max: maxMem,
         min: Math.min(1024, maxMem)
       },
-      customArgs: [
-        '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED',
-        '--add-opens', 'java.base/java.util.jar=ALL-UNNAMED',
-        '--add-opens', 'java.base/jdk.internal.loader=ALL-UNNAMED',
-        '--add-opens', 'java.base/java.net=ALL-UNNAMED',
-        '--add-opens', 'java.base/sun.security.util=ALL-UNNAMED',
-      ],
+      customArgs: neoforgeJvmArgs,
       overrides: {
         gameDirectory: gameDir,
         assetRoot: assetsDir,
