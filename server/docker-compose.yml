@@ -14,7 +14,7 @@ services:
       - traefik.enable=true
       - traefik.http.routers.createxcobblemon.rule=Host(`createxcobblemon-launcher.tom-fourneaux.fr`)
       - traefik.http.routers.createxcobblemon.entrypoints=websecure
-      - traefik.http.routers.createxcobblemon.tls.certresolver=letsencrypt
+      - traefik.http.routers.createxcobblemon.tls.certresolver=myresolver
       - traefik.http.services.createxcobblemon.loadbalancer.server.port=80
 
 networks:
