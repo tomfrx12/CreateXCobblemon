@@ -1,7 +1,7 @@
 import { createHash } from 'crypto'
 import { createReadStream, createWriteStream, existsSync } from 'fs'
-import { ensureDir, readJson, writeJson } from 'fs-extra'
-import { join, dirname } from 'path'
+import { ensureDir, readJson, writeJson, readdir, remove } from 'fs-extra'
+import { join, dirname, relative } from 'path'
 import { get as httpsGet } from 'https'
 import { get as httpGet } from 'http'
 import type { IncomingMessage } from 'http'
@@ -108,11 +108,37 @@ export async function checkForPackUpdate(): Promise<{
   return { hasUpdate: !local || local.version !== manifest.version, manifest }
 }
 
+const MANAGED_DIRS = ['mods', 'configs', 'kubejs']
+
+async function walkDir(dir: string): Promise<string[]> {
+  if (!existsSync(dir)) return []
+  const entries = await readdir(dir, { withFileTypes: true })
+  const files: string[] = []
+  for (const e of entries) {
+    const full = join(dir, e.name)
+    if (e.isDirectory()) files.push(...await walkDir(full))
+    else files.push(full)
+  }
+  return files
+}
+
 export async function syncPack(
   manifest: VersionManifest,
   onProgress: ProgressCallback
 ): Promise<void> {
   const { gameDir } = getSettings()
+
+  // Delete local files in managed dirs that are no longer in the manifest
+  const manifestPaths = new Set(manifest.files.map(f => f.path.replace(/\//g, '\\')))
+  for (const dir of MANAGED_DIRS) {
+    const localFiles = await walkDir(join(gameDir!, dir))
+    for (const abs of localFiles) {
+      const rel = relative(gameDir!, abs)
+      if (!manifestPaths.has(rel)) {
+        await remove(abs)
+      }
+    }
+  }
 
   const filesToSync: PackFile[] = []
 
