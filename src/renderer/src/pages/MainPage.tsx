@@ -159,7 +159,7 @@ function StatusDisplay({
     return <StatusBadge color="green">Minecraft est en cours d'exécution</StatusBadge>
   }
   if (launchStatus.type === 'launching') {
-    return <StatusBadge color="yellow">Lancement de Minecraft…</StatusBadge>
+    return <StatusBadge color="yellow">{launchStatus.message ?? 'Lancement de Minecraft…'}</StatusBadge>
   }
   if (updateStatus.type === 'error') {
     return <StatusBadge color="red">{updateStatus.message}</StatusBadge>

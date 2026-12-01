@@ -39,7 +39,7 @@ export type UpdateStatus =
 
 export type LaunchStatus =
   | { type: 'idle' }
-  | { type: 'launching' }
+  | { type: 'launching'; message?: string }
   | { type: 'running'; pid: number }
   | { type: 'stopped' }
   | { type: 'error'; message: string }
