@@ -7,6 +7,7 @@ import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
 import { detectJava, normalizeJavaPath } from './java-detect'
 import { ensureBundledJava } from './java-runtime'
+import { isNeoForgeInstalled, installNeoForge } from './neoforge-install'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
 
@@ -71,7 +72,6 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   const settings = getSettings()
   const gameDir = settings.gameDir ?? join(app.getPath('appData'), '.createxcobblemon')
   const maxMem = settings.maxMemoryMb ?? 4096
-  const customJava = settings.javaPath?.trim() ? settings.javaPath : null
 
   await ensureDir(gameDir)
   await ensureServersdat(gameDir)
@@ -87,14 +87,14 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     return
   }
 
-  // Java: custom path from settings > launcher's own JRE (downloaded once) > system Java 21
+  // Java path is needed for the installer — resolve it now so we can reuse it below.
   let javaPath: string | null
-  if (customJava) {
-    javaPath = normalizeJavaPath(customJava)
+  if (settings.javaPath?.trim()) {
+    javaPath = normalizeJavaPath(settings.javaPath)
     if (!javaPath) {
       onStatus({
         type: 'error',
-        message: `Chemin Java invalide : ${customJava}. Indique le fichier java.exe/javaw.exe (sans guillemets) ou laisse vide pour la détection automatique.`
+        message: `Chemin Java invalide : ${settings.javaPath}. Indique le fichier java.exe/javaw.exe (sans guillemets) ou laisse vide pour la détection automatique.`
       })
       return
     }
@@ -110,6 +110,19 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         type: 'error',
         message: 'Impossible de télécharger Java 21. Vérifie ta connexion, ou installe Java 21 et indique son chemin dans les paramètres.'
       })
+      return
+    }
+  }
+
+  // NeoForge installer creates the patched Minecraft client JARs that the BootstrapLauncher
+  // needs to build the game module layer. Without them, `minecraft` module is [MISSING]
+  // and the launch crashes. Run the installer automatically on first use.
+  if (!await isNeoForgeInstalled(installDir)) {
+    try {
+      await installNeoForge(installDir, javaPath, (message) => onStatus({ type: 'launching', message }))
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      onStatus({ type: 'error', message: `Échec installation NeoForge : ${msg}` })
       return
     }
   }
