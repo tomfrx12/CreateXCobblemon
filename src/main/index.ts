@@ -1,5 +1,6 @@
-import { app, BrowserWindow, shell, ipcMain } from 'electron'
+import { app, BrowserWindow, shell, ipcMain, dialog } from 'electron'
 import { join } from 'path'
+import { appendFile } from 'fs/promises'
 import { is } from '@electron-toolkit/utils'
 import { autoUpdater } from 'electron-updater'
 import { registerAuthHandlers } from './auth/auth-handlers'
@@ -62,9 +63,35 @@ app.whenReady().then(() => {
     shell.openPath(dir)
   })
 
-  // Auto-update du launcher (vérif silencieuse au démarrage)
+  // Auto-update du launcher : télécharge en arrière-plan puis propose de redémarrer
   if (!is.dev) {
-    autoUpdater.checkForUpdatesAndNotify()
+    const updateLog = join(app.getPath('userData'), 'updater.log')
+    const log = (msg: string): void => {
+      appendFile(updateLog, `[${new Date().toISOString()}] ${msg}\n`).catch(() => {})
+    }
+
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+
+    autoUpdater.on('checking-for-update', () => log('Vérification des mises à jour…'))
+    autoUpdater.on('update-not-available', (info) => log(`À jour (${info.version})`))
+    autoUpdater.on('update-available', (info) => log(`Mise à jour disponible : ${info.version}`))
+    autoUpdater.on('error', (err) => log(`Erreur : ${err?.stack ?? err}`))
+    autoUpdater.on('update-downloaded', async (info) => {
+      log(`Mise à jour téléchargée : ${info.version}`)
+      const { response } = await dialog.showMessageBox(mainWindow!, {
+        type: 'info',
+        title: 'Mise à jour disponible',
+        message: `La version ${info.version} du launcher est prête.`,
+        detail: 'Redémarrer maintenant pour l\'installer ?',
+        buttons: ['Redémarrer', 'Plus tard'],
+        defaultId: 0,
+        cancelId: 1
+      })
+      if (response === 0) autoUpdater.quitAndInstall()
+    })
+
+    autoUpdater.checkForUpdates().catch((err) => log(`Erreur : ${err?.stack ?? err}`))
   }
 
   app.on('activate', () => {
