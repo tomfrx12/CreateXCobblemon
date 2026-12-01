@@ -5,7 +5,7 @@
  *
  * Usage :
  *   node scripts/export-neoforge.mjs
- *     --install  "C:/Users/natto/curseforge/minecraft/Install"
+ *     --install  /mnt/c/build/neoforge-client  (sortie de l'installeur NeoForge --install-client)
  *     --version  "neoforge-21.1.266"
  *     --mc       "1.21.1"
  */
@@ -23,7 +23,7 @@ const __dir = dirname(fileURLToPath(import.meta.url))
 const args   = process.argv.slice(2)
 const get    = (f) => { const i = args.indexOf(f); return i !== -1 ? args[i + 1] : null }
 
-const installDir = (get('--install') ?? '/mnt/c/Users/natto/curseforge/minecraft/Install').replace(/\\/g, '/')
+const installDir = (get('--install') ?? '/mnt/c/build/neoforge-client').replace(/\\/g, '/')
 const nfVersion  = get('--version')  ?? 'neoforge-21.1.266'
 const mcVersion  = get('--mc')       ?? '1.21.1'
 const outDir     = resolve(__dir, '../server/data/pack')
