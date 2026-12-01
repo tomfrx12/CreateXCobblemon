@@ -35,15 +35,8 @@ export async function refreshProfile(): Promise<AuthProfile | null> {
   const stored = getStoredProfile()
   if (!stored) return null
 
-  // Token encore valide (marge 5 min)
-  if (stored.expiresAt && stored.expiresAt > Date.now() + 5 * 60 * 1000) {
-    return stored
-  }
-
-  if (!stored.refreshToken) {
-    clearProfile()
-    return null
-  }
+  // Pas de refresh token → on ne peut pas renouveler, on utilise le token stocké tel quel
+  if (!stored.refreshToken) return stored
 
   try {
     const auth = new Auth()
@@ -54,6 +47,7 @@ export async function refreshProfile(): Promise<AuthProfile | null> {
     saveProfile(profile)
     return profile
   } catch {
+    // Refresh token expiré (> 90 jours) ou révoqué → forcer une reconnexion
     clearProfile()
     return null
   }
