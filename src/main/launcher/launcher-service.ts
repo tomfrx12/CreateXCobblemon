@@ -10,6 +10,11 @@ import { ensureBundledJava } from './java-runtime'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
 
+// Never write the Minecraft access token to disk (logs get shared for support)
+function redact(text: string): string {
+  return text.replace(/(--accessToken[ ,]+)\S+/g, '$1***')
+}
+
 export type StatusCallback = (status: LaunchStatus) => void
 
 let gameProcess: ChildProcess | null = null
@@ -122,7 +127,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   launcher.on('debug', (msg: string) => {
     console.log('[MCLC]', msg)
     if (/couldn't start|failed to start|error/i.test(msg)) lastDebug = msg
-    appendFile(logFile, `[DEBUG] ${msg}\n`).catch(() => {})
+    appendFile(logFile, `[DEBUG] ${redact(msg)}\n`).catch(() => {})
   })
 
   launcher.on('data', (data: string) => {
@@ -154,7 +159,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         v = v.replace(/\$\{version_name\}/g, NEOFORGE_VERSION)
         args[i] = v
       }
-      appendFile(logFile, `[ARGS] ${args.join(' ')}\n`).catch(() => {})
+      appendFile(logFile, `[ARGS] ${redact(args.join(' '))}\n`).catch(() => {})
     })
 
     const proc = await launcher.launch({

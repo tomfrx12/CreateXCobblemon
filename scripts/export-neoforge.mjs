@@ -121,6 +121,37 @@ for (const relPath of libPaths) {
 }
 
 console.log(`✓ ${copied} copiées${missing > 0 ? `, ${missing} absentes (MCLC les téléchargera)` : ''}`)
+
+// ── Jars générés par l'installeur (absents du json, indispensables au runtime) ──
+// FML charge le client patché + universal depuis net/neoforged/neoforge/<ver>/
+// et le client "extra" (ressources vanilla) depuis net/minecraft/client/<mc>-<neoform>/
+const nfVer      = nfVersion.replace(/^neoforge-/, '')
+const gameArgs   = nfJson?.arguments?.game ?? []
+const neoFormIdx = gameArgs.indexOf('--fml.neoFormVersion')
+const neoForm    = neoFormIdx !== -1 ? gameArgs[neoFormIdx + 1] : null
+
+const generatedDirs = [
+  join('net', 'neoforged', 'neoforge', nfVer),
+  ...(neoForm ? [join('net', 'minecraft', 'client', `${mcVersion}-${neoForm}`)] : [])
+]
+
+let generated = 0
+for (const rel of generatedDirs) {
+  const srcDir = join(installDir, 'libraries', rel)
+  if (!existsSync(srcDir)) { console.error(`  ✗ Introuvable: ${srcDir}`); continue }
+  for (const name of readdirSync(srcDir)) {
+    // slim/mappings/.cache ne servent qu'à l'installeur
+    if (!name.endsWith('.jar') || name.endsWith('-slim.jar')) continue
+    const src = join(srcDir, name)
+    if (safeCopy(src, join(outDir, 'libraries', rel, name))) {
+      totalBytes += statSync(src).size
+      totalFiles++
+      generated++
+    }
+  }
+}
+console.log(`✓ ${generated} jar(s) générés par l'installeur copiés`)
+if (generated === 0) console.error('  ✗ Aucun jar NeoForge généré trouvé — as-tu lancé l\'installeur avec --install-client ?')
 console.log(`\n✅ ${totalFiles} fichiers — ${mb(totalBytes)} total`)
 console.log(`\n👉 Lance maintenant :`)
 console.log(`   node scripts/generate-manifest.mjs --version 1.0.0 --base-url http://localhost:8080\n`)
