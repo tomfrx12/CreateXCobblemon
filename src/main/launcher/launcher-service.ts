@@ -5,7 +5,7 @@ import { ensureDir, copyFile, pathExists, appendFile, readFile } from 'fs-extra'
 import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
-import { detectJava } from './java-detect'
+import { detectJava, normalizeJavaPath } from './java-detect'
 import { detectAssetsDir, detectInstallDir } from './assets-detect'
 
 export type StatusCallback = (status: LaunchStatus) => void
@@ -64,7 +64,16 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   const settings = getSettings()
   const gameDir = settings.gameDir ?? join(app.getPath('appData'), '.createxcobblemon')
   const maxMem = settings.maxMemoryMb ?? 4096
-  const javaPath = settings.javaPath ?? detectJava()
+  const customJava = settings.javaPath?.trim() ? settings.javaPath : null
+  const javaPath = customJava ? normalizeJavaPath(customJava) : detectJava()
+
+  if (customJava && !javaPath) {
+    onStatus({
+      type: 'error',
+      message: `Chemin Java invalide : ${customJava}. Indique le fichier java.exe/javaw.exe (sans guillemets) ou laisse vide pour la détection automatique.`
+    })
+    return
+  }
 
   if (!javaPath) {
     onStatus({
@@ -95,7 +104,16 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   launcher = new Client()
 
   const logFile = join(gameDir, '.launcher', 'java-output.log')
+  await ensureDir(join(gameDir, '.launcher'))
   await appendFile(logFile, `\n--- Launch ${new Date().toISOString()} ---\nassetsDir: ${assetsDir}\njavaPath: ${javaPath}\n`)
+
+  // MCLC reports *why* launch() returned null only through 'debug' events
+  let lastDebug = ''
+  launcher.on('debug', (msg: string) => {
+    console.log('[MCLC]', msg)
+    if (/couldn't start|failed to start|error/i.test(msg)) lastDebug = msg
+    appendFile(logFile, `[DEBUG] ${msg}\n`).catch(() => {})
+  })
 
   launcher.on('data', (data: string) => {
     console.log('[MC]', data)
@@ -159,7 +177,10 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     if (!proc) {
       gameProcess = null
       launcher = null
-      onStatus({ type: 'error', message: 'Minecraft n\'a pas pu démarrer. Vérifie que Java est installé.' })
+      onStatus({
+        type: 'error',
+        message: `Minecraft n'a pas pu démarrer. ${lastDebug || 'Voir .launcher/java-output.log pour le détail.'}`
+      })
       return
     }
 

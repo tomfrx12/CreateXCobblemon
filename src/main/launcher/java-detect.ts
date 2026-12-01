@@ -1,4 +1,4 @@
-import { existsSync } from 'fs'
+import { existsSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
 import { execSync } from 'child_process'
 import { homedir } from 'os'
@@ -43,9 +43,10 @@ function getCandidates(): string[] {
   const systemCandidates =
     process.platform === 'win32'
       ? [
-          'C:\\Program Files\\Java\\jdk-21\\bin\\javaw.exe',
-          'C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.0.0-hotspot\\bin\\javaw.exe',
-          'C:\\Program Files\\Microsoft\\jdk-21.0.0.0\\bin\\javaw.exe'
+          // Scan real install folders instead of guessing exact version numbers
+          ...['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'Amazon Corretto'].flatMap((vendor) =>
+            listSubdirs(join('C:\\Program Files', vendor)).map((d) => join(d, 'bin', 'javaw.exe'))
+          )
         ]
       : [
           '/usr/bin/java',
@@ -54,6 +55,46 @@ function getCandidates(): string[] {
         ]
 
   return [...curseforgeCandidates, ...officialCandidates, ...classicCandidates, ...systemCandidates]
+}
+
+function listSubdirs(dir: string): string[] {
+  try {
+    return readdirSync(dir)
+      .map((n) => join(dir, n))
+      .filter((p) => statSync(p).isDirectory())
+      .sort()
+      .reverse()
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Cleans a user-provided Java path: strips surrounding quotes/spaces and accepts
+ * a JDK folder or its bin folder. Returns null if no executable is found.
+ */
+export function normalizeJavaPath(raw: string | undefined | null): string | null {
+  if (!raw) return null
+  let p = raw.trim().replace(/^["']+|["']+$/g, '').trim()
+  if (!p) return null
+  if (p === 'java' || p === 'javaw') return p
+
+  if (existsSync(p) && statSync(p).isDirectory()) {
+    const exes = process.platform === 'win32' ? ['javaw.exe', 'java.exe'] : ['java']
+    const found = [p, join(p, 'bin')]
+      .flatMap((d) => exes.map((e) => join(d, e)))
+      .find((c) => existsSync(c))
+    if (!found) return null
+    p = found
+  }
+
+  // Prefer javaw.exe next to java.exe (no black console window)
+  if (process.platform === 'win32' && /java\.exe$/i.test(p)) {
+    const w = p.replace(/java\.exe$/i, 'javaw.exe')
+    if (existsSync(w)) p = w
+  }
+
+  return existsSync(p) ? p : null
 }
 
 function isJava21OrHigher(javaPath: string): boolean {
