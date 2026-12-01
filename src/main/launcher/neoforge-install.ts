@@ -53,6 +53,19 @@ export function isNeoForgeInstalled(gameDir: string): Promise<boolean> {
   return pathExists(universalJar)
 }
 
+async function ensureLauncherProfiles(gameDir: string): Promise<void> {
+  const profilesPath = join(gameDir, 'launcher_profiles.json')
+  if (await pathExists(profilesPath)) return
+  const { writeJson } = await import('fs-extra')
+  await writeJson(profilesPath, {
+    profiles: {},
+    selectedProfile: '(Default)',
+    clientToken: '00000000-0000-0000-0000-000000000000',
+    authenticationDatabase: {},
+    launcherVersion: { name: '2.11.17', format: 21 }
+  })
+}
+
 export async function installNeoForge(
   gameDir: string,
   javaPath: string,
@@ -67,6 +80,7 @@ export async function installNeoForge(
     })
   }
 
+  await ensureLauncherProfiles(gameDir)
   onStatus('Installation de NeoForge (première installation, quelques minutes)…')
 
   await new Promise<void>((resolve, reject) => {
