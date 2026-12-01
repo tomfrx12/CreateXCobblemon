@@ -54,7 +54,8 @@ function getCandidates(): string[] {
           '/opt/java/21/bin/java'
         ]
 
-  return [...curseforgeCandidates, ...officialCandidates, ...classicCandidates, ...systemCandidates]
+  // Launcher-specific runtimes (CurseForge, official launcher) are only a last-resort fallback
+  return [...systemCandidates, ...curseforgeCandidates, ...officialCandidates, ...classicCandidates]
 }
 
 function listSubdirs(dir: string): string[] {
