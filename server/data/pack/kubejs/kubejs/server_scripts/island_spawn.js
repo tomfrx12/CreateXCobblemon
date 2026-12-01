@@ -65,12 +65,12 @@ ServerEvents.tick(function(event) {
         var sz = CFG.islandSize
         // ps = source du joueur déjà dans la dim îles (spectateur) → fill dans la bonne dimension
         try { d.execute('fill ' + ix + ' ' + y + ' ' + iz + ' ' + (ix+sz) + ' ' + y + ' ' + (iz+sz) + ' minecraft:dirt', ps) } catch(e) { console.error('[island build fill] ' + e) }
-        // Murs barrier autour de l'île (y=y à y=319) — 4 murs, chacun < 32768 blocs
+        // Boîte barrier autour de l'île : 4 murs y=0→319 + plancher à y-1
         var wallTop = 319
-        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + (iz-1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz-1)    + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier N] ' + e) }
-        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + (iz+sz+1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz+1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier S] ' + e) }
-        try { d.execute('fill ' + (ix-1) + ' ' + y + ' ' + iz + ' ' + (ix-1)    + ' ' + wallTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier O] ' + e) }
-        try { d.execute('fill ' + (ix+sz+1) + ' ' + y + ' ' + iz + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier E] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' 0 ' + (iz-1)    + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz-1)    + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier N] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' 0 ' + (iz+sz+1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz+1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier S] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' 0 ' + iz         + ' ' + (ix-1)    + ' ' + wallTop + ' ' + (iz+sz)   + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier O] ' + e) }
+        try { d.execute('fill ' + (ix+sz+1) + ' 0 ' + iz      + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz)   + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier E] ' + e) }
         try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
         if (pl) { srv.runCommandSilent('gamemode survival ' + job.name); pl.tell(Text.green('Île créée !')) }
@@ -113,7 +113,7 @@ ServerEvents.tick(function(event) {
         var footprint = (dsz + 3) * (dsz + 3)  // +2 pour les 2 murs barrier de chaque côté
         var chunkH = Math.max(1, Math.floor(32768 / footprint))
         var yMax = 319
-        for (var yy = y; yy <= yMax; yy += chunkH) {
+        for (var yy = 0; yy <= yMax; yy += chunkH) {
           var yTop = Math.min(yy + chunkH - 1, yMax)
           try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz+1) + ' ' + yTop + ' ' + (iz+dsz+1) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
         }
@@ -443,7 +443,7 @@ ServerEvents.commandRegistry(function(event) {
 
   event.register(
     C.literal('role')
-      .requires(function(src) { return src.hasPermission(4) })
+      .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
       .then(
         C.literal('set')
           .then(
@@ -559,7 +559,9 @@ ServerEvents.commandRegistry(function(event) {
 // ── Protection spawn ──────────────────────────────────────────────────────────
 
 function isAdmin(player) {
-  return player && player.persistentData.contains('role') && player.persistentData.getString('role') === 'admin'
+  if (!player) return false
+  if (player.persistentData.contains('role') && player.persistentData.getString('role') === 'admin') return true
+  try { return player.server.getPlayerList().isOp(player.getGameProfile()) } catch(e) { return false }
 }
 
 BlockEvents.broken(function(event) {
