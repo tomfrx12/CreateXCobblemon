@@ -25,6 +25,20 @@ export function detectInstallDir(): string | null {
   return null
 }
 
+// Finds a Minecraft root containing versions/<version>/<version>.json.
+// The launcher's own game dir (filled by the pack sync) wins over third-party installs.
+export function findInstallWithVersion(version: string, preferred: string[] = []): string | null {
+  const home = homedir()
+  const dirs = [...preferred, ...INSTALL_CANDIDATES.map((fn) => fn(home))]
+  for (const dir of dirs) {
+    if (existsSync(join(dir, 'versions', version, `${version}.json`))) {
+      console.log(`[install-detect] Found ${version} at:`, dir)
+      return dir
+    }
+  }
+  return null
+}
+
 export function detectAssetsDir(): string | null {
   const home = homedir()
   for (const fn of INSTALL_CANDIDATES) {

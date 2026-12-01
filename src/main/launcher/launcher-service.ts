@@ -6,7 +6,9 @@ import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
 import { getSettings } from '../ipc/settings-store'
 import { detectJava, normalizeJavaPath } from './java-detect'
-import { detectAssetsDir, detectInstallDir } from './assets-detect'
+import { ensureBundledJava } from './java-runtime'
+
+const NEOFORGE_VERSION = 'neoforge-21.1.266'
 
 export type StatusCallback = (status: LaunchStatus) => void
 
@@ -65,47 +67,55 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   const gameDir = settings.gameDir ?? join(app.getPath('appData'), '.createxcobblemon')
   const maxMem = settings.maxMemoryMb ?? 4096
   const customJava = settings.javaPath?.trim() ? settings.javaPath : null
-  const javaPath = customJava ? normalizeJavaPath(customJava) : detectJava()
-
-  if (customJava && !javaPath) {
-    onStatus({
-      type: 'error',
-      message: `Chemin Java invalide : ${customJava}. Indique le fichier java.exe/javaw.exe (sans guillemets) ou laisse vide pour la détection automatique.`
-    })
-    return
-  }
-
-  if (!javaPath) {
-    onStatus({
-      type: 'error',
-      message: 'Java 21 introuvable. Installe Java 21 ou configure le chemin dans les paramètres.'
-    })
-    return
-  }
 
   await ensureDir(gameDir)
   await ensureServersdat(gameDir)
 
-  const assetsDir = detectAssetsDir()
-  if (!assetsDir) {
+  // Everything lives in the launcher's own folder: NeoForge (versions/ + libraries/) comes
+  // from the modpack sync, vanilla assets/libraries are downloaded by MCLC on first launch.
+  const installDir = gameDir
+  if (!await pathExists(join(installDir, 'versions', NEOFORGE_VERSION, `${NEOFORGE_VERSION}.json`))) {
     onStatus({
       type: 'error',
-      message: 'Assets Minecraft introuvables. Lance Minecraft au moins une fois depuis CurseForge ou le launcher officiel.'
+      message: `NeoForge (${NEOFORGE_VERSION}) introuvable. Lance la mise à jour du modpack.`
     })
     return
   }
 
-  // Use the existing launcher install as MCLC root so we reuse the patched NeoForge jar
-  // (the jar MCLC would download lacks Minecraft classes — only the installed one is complete)
-  const installDir = detectInstallDir() ?? gameDir
+  // Java: custom path from settings > launcher's own JRE (downloaded once) > system Java 21
+  let javaPath: string | null
+  if (customJava) {
+    javaPath = normalizeJavaPath(customJava)
+    if (!javaPath) {
+      onStatus({
+        type: 'error',
+        message: `Chemin Java invalide : ${customJava}. Indique le fichier java.exe/javaw.exe (sans guillemets) ou laisse vide pour la détection automatique.`
+      })
+      return
+    }
+  } else {
+    try {
+      javaPath = await ensureBundledJava(gameDir, (message) => onStatus({ type: 'launching', message }))
+    } catch (err) {
+      console.error('[java-runtime]', err)
+      javaPath = detectJava()
+    }
+    if (!javaPath) {
+      onStatus({
+        type: 'error',
+        message: 'Impossible de télécharger Java 21. Vérifie ta connexion, ou installe Java 21 et indique son chemin dans les paramètres.'
+      })
+      return
+    }
+  }
 
-  onStatus({ type: 'launching' })
+  onStatus({ type: 'launching', message: 'Lancement de Minecraft (le premier lancement télécharge les ressources du jeu)…' })
 
   launcher = new Client()
 
   const logFile = join(gameDir, '.launcher', 'java-output.log')
   await ensureDir(join(gameDir, '.launcher'))
-  await appendFile(logFile, `\n--- Launch ${new Date().toISOString()} ---\nassetsDir: ${assetsDir}\njavaPath: ${javaPath}\n`)
+  await appendFile(logFile, `\n--- Launch ${new Date().toISOString()} ---\ngameDir: ${gameDir}\njavaPath: ${javaPath}\n`)
 
   // MCLC reports *why* launch() returned null only through 'debug' events
   let lastDebug = ''
@@ -131,7 +141,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   })
 
   try {
-    const neoforgeJvmArgs = await getNeoForgeJvmArgs(installDir, 'neoforge-21.1.266')
+    const neoforgeJvmArgs = await getNeoForgeJvmArgs(installDir, NEOFORGE_VERSION)
 
     launcher.on('arguments', (args: string[]) => {
       // Resolve variables MCLC leaves unsubstituted in NeoForge JVM args
@@ -141,7 +151,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         if (typeof args[i] !== 'string') continue
         let v = args[i] as string
         if (classpath) v = v.replace(/\$\{classpath\}/g, classpath)
-        v = v.replace(/\$\{version_name\}/g, 'neoforge-21.1.266')
+        v = v.replace(/\$\{version_name\}/g, NEOFORGE_VERSION)
         args[i] = v
       }
       appendFile(logFile, `[ARGS] ${args.join(' ')}\n`).catch(() => {})
@@ -161,7 +171,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       version: {
         number: '1.21.1',
         type: 'release',
-        custom: 'neoforge-21.1.266'
+        custom: NEOFORGE_VERSION
       },
       memory: {
         max: maxMem,
@@ -170,7 +180,6 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       customArgs: neoforgeJvmArgs,
       overrides: {
         gameDirectory: gameDir,
-        assetRoot: assetsDir,
       }
     })
 
