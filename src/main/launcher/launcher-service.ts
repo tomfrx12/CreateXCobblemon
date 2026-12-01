@@ -130,11 +130,12 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     })
 
     const proc = await launcher.launch({
-      authorization: {
+      authorization: profile.mclcAuth ?? {
         access_token: profile.accessToken,
         client_token: profile.uuid,
         uuid: profile.uuid,
         name: profile.name,
+        meta: { type: 'msa' },
         user_properties: {}
       },
       root: installDir,

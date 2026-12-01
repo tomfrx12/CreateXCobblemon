@@ -26,6 +26,7 @@ export interface AuthProfile {
   accessToken: string
   refreshToken?: string
   expiresAt?: number
+  mclcAuth?: Record<string, unknown>  // objet auth MCLC complet généré par mc.mclc()
 }
 
 export type UpdateStatus =

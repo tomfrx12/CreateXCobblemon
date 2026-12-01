@@ -9,7 +9,8 @@ function minecraftToProfile(mc: Minecraft, refreshToken?: string): AuthProfile {
     name: mc.profile!.name,
     accessToken: mc.mcToken,
     refreshToken,
-    expiresAt: mc.exp * 1000 // msmc exp est en secondes
+    expiresAt: mc.exp, // mc.exp est déjà en millisecondes
+    mclcAuth: mc.mclc() as Record<string, unknown>
   }
 }
 
