@@ -8,6 +8,7 @@ import { getSettings } from '../ipc/settings-store'
 import { detectJava, normalizeJavaPath } from './java-detect'
 import { ensureBundledJava } from './java-runtime'
 import { isNeoForgeInstalled, installNeoForge } from './neoforge-install'
+import { isShowdownReady, setupShowdown } from './showdown-setup'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
 
@@ -124,6 +125,14 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       const msg = err instanceof Error ? err.message : String(err)
       onStatus({ type: 'error', message: `Échec installation NeoForge : ${msg}` })
       return
+    }
+  }
+
+  if (!await isShowdownReady(installDir)) {
+    try {
+      await setupShowdown(installDir, (message) => onStatus({ type: 'launching', message }))
+    } catch (err: unknown) {
+      console.error('[showdown-setup]', err)
     }
   }
 
