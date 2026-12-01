@@ -1,7 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { IPC } from '../../shared/ipc-channels'
 import { launchGame, stopGame } from './launcher-service'
-import { getProfile } from '../auth/auth-service'
+import { refreshProfile } from '../auth/auth-service'
 import type { LaunchStatus } from '../../shared/types'
 
 export function registerLauncherHandlers(win: BrowserWindow): void {
@@ -10,7 +10,7 @@ export function registerLauncherHandlers(win: BrowserWindow): void {
   }
 
   ipcMain.handle(IPC.LAUNCH_START, async () => {
-    const profile = getProfile()
+    const profile = await refreshProfile()
     if (!profile) {
       sendStatus({ type: 'error', message: 'Non connecté. Veuillez vous authentifier.' })
       return
