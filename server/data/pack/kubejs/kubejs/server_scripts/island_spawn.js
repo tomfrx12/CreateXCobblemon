@@ -230,6 +230,10 @@ ServerEvents.tick(function(event) {
 
 PlayerEvents.loggedIn(function(event) {
   var p = event.player
+  // Restaurer le rôle depuis le stockage serveur (persistentData ne survit pas aux restarts)
+  var role = loadRole(p.server, '' + p.username)
+  if (role) { p.persistentData.putString('role', role) }
+  else       { p.persistentData.remove('role') }
   applyProtections(p.server, '' + p.username)
   // S'assurer que le joueur voit une bordure infinie à la connexion (il arrive au spawn)
   resetBorderForPlayer(p)
@@ -531,6 +535,7 @@ ServerEvents.commandRegistry(function(event) {
                   var pl = src.server.getPlayerList().getPlayerByName(name)
                   if (pl) {
                     pl.persistentData.putString('role', 'admin')
+                    saveRole(src.server, name, 'admin')
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     try { src.server.runCommandSilent('team join cg_admin ' + name) } catch(e) {}
                     pl.tell(Text.green('Vous êtes maintenant admin.'))
@@ -548,6 +553,7 @@ ServerEvents.commandRegistry(function(event) {
                   var pl = src.server.getPlayerList().getPlayerByName(name)
                   if (pl) {
                     pl.persistentData.putString('role', 'helper')
+                    saveRole(src.server, name, 'helper')
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     try { src.server.runCommandSilent('team join cg_helper ' + name) } catch(e) {}
                     pl.tell(Text.aqua('Vous êtes maintenant helper.'))
@@ -565,6 +571,7 @@ ServerEvents.commandRegistry(function(event) {
                   var pl = src.server.getPlayerList().getPlayerByName(name)
                   if (pl) {
                     pl.persistentData.remove('role')
+                    saveRole(src.server, name, null)
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     pl.tell(Text.yellow('Votre rôle a été réinitialisé.'))
                     src.sendSuccess(Text.yellow(name + ' → joueur'), true)
@@ -634,9 +641,28 @@ ServerEvents.commandRegistry(function(event) {
 
 // ── Protection spawn ──────────────────────────────────────────────────────────
 
+// ── Stockage des rôles côté serveur (survit aux redémarrages) ────────────────
+// overworld().persistentData est sauvegardé dans level.dat → persiste toujours.
+// player.persistentData peut ne pas survivre à un restart en NeoForge 1.21.
+
+function saveRole(srv, name, role) {
+  var data = srv.overworld().persistentData
+  if (role) { data.putString('role_' + name, role) }
+  else       { data.remove('role_' + name) }
+}
+
+function loadRole(srv, name) {
+  var data = srv.overworld().persistentData
+  return data.contains('role_' + name) ? data.getString('role_' + name) : null
+}
+
 function isAdmin(player) {
   if (!player) return false
+  // 1. persistentData session (rapide, déjà restauré à la connexion)
   if (player.persistentData.contains('role') && player.persistentData.getString('role') === 'admin') return true
+  // 2. stockage serveur (fallback si persistentData pas encore restauré)
+  try { if (loadRole(player.server, '' + player.username) === 'admin') return true } catch(e) {}
+  // 3. ops list vanilla
   try { return player.server.getPlayerList().isOp(player.getGameProfile()) } catch(e) { return false }
 }
 
