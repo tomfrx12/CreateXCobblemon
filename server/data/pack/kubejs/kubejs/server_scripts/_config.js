@@ -13,6 +13,8 @@ var CFG = {
   spawnX: 1,
   spawnY: 115,
   spawnZ: -2,
+  spawnYaw:   -90,  // direction au spawn : -90 = Est, 0 = Sud, 90 = Ouest, 180 = Nord
+  spawnPitch:   0,
   spawnBorderSize: 100000,  // diamètre de la zone spawn
 
   // ── Monde ressource ──────────────────────────────────

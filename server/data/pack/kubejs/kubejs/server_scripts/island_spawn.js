@@ -26,11 +26,12 @@ function getPlayerDim(pl) {
 }
 
 // Coords avec point décimal → jamais parsées comme sélecteur d'entité par Brigadier
-function tp(playerName, dim, bx, by, bz) {
+function tp(playerName, dim, bx, by, bz, yaw, pitch) {
   var x = (Math.floor(bx) + 0) + '.5'
   var y = (Math.floor(by) + 0) + '.5'
   var z = (Math.floor(bz) + 0) + '.5'
-  return 'execute as ' + playerName + ' in ' + dim + ' run tp ' + x + ' ' + y + ' ' + z
+  var rot = (yaw !== undefined) ? ' ' + yaw + ' ' + (pitch !== undefined ? pitch : 0) : ''
+  return 'execute as ' + playerName + ' in ' + dim + ' run tp ' + x + ' ' + y + ' ' + z + rot
 }
 
 function run(ctx, cmd) {
@@ -136,7 +137,7 @@ ServerEvents.tick(function(event) {
             var yTop = Math.min(yy + chunkH - 1, yMax)
             try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
           }
-          try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[island delete tp] ' + e) }
+          try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[island delete tp] ' + e) }
           if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
         }
       }
@@ -149,7 +150,7 @@ ServerEvents.tick(function(event) {
 
 PlayerEvents.respawned(function(event) {
   var p = event.player
-  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[respawn tp spawn] ' + e) }
+  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[respawn tp spawn] ' + e) }
   applyProtections(p.server, '' + p.username)
 })
 
@@ -219,7 +220,7 @@ ServerEvents.tick(function(event) {
         var half = CFG.resourceBorderSize / 2
         var rx = CFG.resourceX, rz = CFG.resourceZ
         if (pl.x < rx - half || pl.x > rx + half || pl.z < rz - half || pl.z > rz + half) {
-          try { srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) {}
+          try { srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) {}
           pl.tell(Text.red('Vous avez quitté la zone ressource !'))
         }
       }
@@ -238,7 +239,7 @@ PlayerEvents.loggedIn(function(event) {
   // S'assurer que le joueur voit une bordure infinie à la connexion (il arrive au spawn)
   resetBorderForPlayer(p)
   PREV_DIM['' + p.username] = CFG.spawnDim
-  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
+  try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────
@@ -303,7 +304,7 @@ function doResourceReset(srv) {
         var pl = players.get(i)
         try {
           if (getPlayerDim(pl).indexOf('overworld') >= 0) {
-            srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
+            srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch))
             // Renvoyé au spawn → reset la bordure pour ce joueur
             resetBorderForPlayer(pl)
             pl.tell(Text.yellow('Le monde ressource se réinitialise, retour au spawn !'))
@@ -339,7 +340,7 @@ ServerEvents.commandRegistry(function(event) {
     var p = ctx.source.player
     if (!p) return 0
     try {
-      ctx.source.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
+      ctx.source.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch))
       p.tell(Text.green('Téléporté au spawn !'))
     } catch(e) { p.tell(Text.red('Erreur spawn : ' + e)) }
     return 1
@@ -703,7 +704,7 @@ ServerEvents.commandRegistry(function(event) {
 
                 // Sortir la cible de son île si elle y est
                 if (String(target.level.dimension).indexOf('islands') >= 0) {
-                  try { srv.runCommandSilent(tp(targetName, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) {}
+                  try { srv.runCommandSilent(tp(targetName, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) {}
                 }
 
                 target.persistentData.remove('island')
