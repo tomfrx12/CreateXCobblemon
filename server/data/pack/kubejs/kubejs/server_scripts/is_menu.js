@@ -56,7 +56,7 @@ function openIsMenu(p) {
   // il passe 27 comme double (27.0) → KubeJS essaie de le parser comme ItemStack.
   // Fix : forcer le constructeur int via reflection.
   var Int = Java.loadClass('java.lang.Integer')
-  var cntCtor = SimpleContainer.class.getDeclaredConstructor([Int.TYPE])
+  var cntCtor = SimpleContainer.getDeclaredConstructor([Int.TYPE])
   var cnt = cntCtor.newInstance([Int.valueOf(27)])
   for (var i = 0; i < 27; i++) cnt.setItem(i, filler())
   cnt.setItem(11, icon(Items.GRASS_BLOCK, '► Aller sur mon île', ChatFmt.GREEN))
