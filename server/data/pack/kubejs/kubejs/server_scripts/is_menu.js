@@ -24,29 +24,30 @@ function getIslandCoords(p) {
 function sendIsMenu(p) {
   var Component  = Java.loadClass('net.minecraft.network.chat.Component')
   var Style      = Java.loadClass('net.minecraft.network.chat.Style')
-  var TextColor  = Java.loadClass('net.minecraft.network.chat.TextColor')
   var ClickEvent = Java.loadClass('net.minecraft.network.chat.ClickEvent')
   var HoverEvent = Java.loadClass('net.minecraft.network.chat.HoverEvent')
   var ChatFmt    = Java.loadClass('net.minecraft.ChatFormatting')
 
-  // Conversion explicite ChatFormatting → TextColor pour éviter l'ambiguïté Rhino
-  function tc(chatFormatting) { return TextColor.fromLegacyFormat(chatFormatting) }
-
-  function btn(label, color, cmd, hint) {
+  // applyFormat(ChatFormatting) est sans ambiguïté pour Rhino (contrairement à withColor)
+  function btn(label, colorFmt, cmd, hint) {
     var ce    = new ClickEvent(ClickEvent.Action.RUN_COMMAND, cmd)
     var he    = new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hint))
-    var style = Style.EMPTY.withColor(tc(color)).withBold(true).withClickEvent(ce).withHoverEvent(he)
+    var style = Style.EMPTY
+      .applyFormat(colorFmt)
+      .applyFormat(ChatFmt.BOLD)
+      .withClickEvent(ce)
+      .withHoverEvent(he)
     return Component.literal(label).withStyle(style)
   }
 
   p.tell(Component.literal('▬▬▬▬▬ Menu Île ▬▬▬▬▬').withStyle(
-    Style.EMPTY.withColor(tc(ChatFmt.GOLD)).withBold(true)
+    Style.EMPTY.applyFormat(ChatFmt.GOLD).applyFormat(ChatFmt.BOLD)
   ))
   p.tell(btn('  ► Aller sur mon île', ChatFmt.GREEN,  '/is go',      'Téléportation sur votre île'))
   p.tell(btn('  ► Améliorations',     ChatFmt.AQUA,   '/is upgrade', 'Voir les catégories d\'amélioration'))
   p.tell(btn('  ► Joueurs',           ChatFmt.YELLOW, '/is joueurs', 'Joueurs de votre île'))
   p.tell(Component.literal('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬').withStyle(
-    Style.EMPTY.withColor(tc(ChatFmt.GOLD))
+    Style.EMPTY.applyFormat(ChatFmt.GOLD)
   ))
 }
 
