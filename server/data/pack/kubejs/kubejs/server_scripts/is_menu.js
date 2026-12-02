@@ -37,16 +37,16 @@ function sendIsMenu(p) {
       .applyFormat(ChatFmt.BOLD)
       .withClickEvent(ce)
       .withHoverEvent(he)
-    return Component.literal(label).withStyle(style)
+    return Component.literal(label).setStyle(style)
   }
 
-  p.tell(Component.literal('▬▬▬▬▬ Menu Île ▬▬▬▬▬').withStyle(
+  p.tell(Component.literal('▬▬▬▬▬ Menu Île ▬▬▬▬▬').setStyle(
     Style.EMPTY.applyFormat(ChatFmt.GOLD).applyFormat(ChatFmt.BOLD)
   ))
   p.tell(btn('  ► Aller sur mon île', ChatFmt.GREEN,  '/is go',      'Téléportation sur votre île'))
   p.tell(btn('  ► Améliorations',     ChatFmt.AQUA,   '/is upgrade', 'Voir les catégories d\'amélioration'))
   p.tell(btn('  ► Joueurs',           ChatFmt.YELLOW, '/is joueurs', 'Joueurs de votre île'))
-  p.tell(Component.literal('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬').withStyle(
+  p.tell(Component.literal('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬').setStyle(
     Style.EMPTY.applyFormat(ChatFmt.GOLD)
   ))
 }
