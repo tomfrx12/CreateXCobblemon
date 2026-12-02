@@ -39,6 +39,7 @@
 |----------|-------|-------------|
 | `/ec` | Tous | Ouvre son ender chest |
 | `/pc` | Admin | Ouvre son PC Cobblemon |
+| `/coffre` | Tous | Téléportation au coffre communautaire |
 
 ## Shop & Hôtel des ventes *(mod creatmon_gui)*
 
