@@ -12,7 +12,7 @@ var CFG = {
   // ── Spawn ────────────────────────────────────────────
   spawnX: 1,
   spawnY: 115,
-  spawnZ: -2,
+  spawnZ: -1,
   spawnYaw:   -90,  // direction au spawn : -90 = Est, 0 = Sud, 90 = Ouest, 180 = Nord
   spawnPitch:   0,
   spawnBorderSize: 100000,  // diamètre de la zone spawn
@@ -36,5 +36,13 @@ var CFG = {
   // La dimension void va de y=0 à y=255 (min_y=0, height=256)
   barrierBottomY: 0,    // y de départ des murs (plancher du monde)
   barrierTopY:    255,  // y du plafond barrier (sommet du monde)
+
+  // ── Coffre ───────────────────────────────────────────
+  coffreDim: 'kubejs:spawn',
+  coffreX:   3,
+  coffreY:   117,
+  coffreZ:   -29,
+  coffreYaw: -180,
+  cofrePitch: 0,
 
 }

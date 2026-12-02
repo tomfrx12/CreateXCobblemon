@@ -31,7 +31,7 @@ function tp(playerName, dim, bx, by, bz, yaw, pitch) {
   var y = (Math.floor(by) + 0) + '.5'
   var z = (Math.floor(bz) + 0) + '.5'
   var rot = (yaw !== undefined) ? ' ' + yaw + ' ' + (pitch !== undefined ? pitch : 0) : ''
-  return 'execute as ' + playerName + ' in ' + dim + ' run tp ' + x + ' ' + y + ' ' + z + rot
+  return 'execute as ' + playerName + ' in ' + dim + ' run tp @s ' + x + ' ' + y + ' ' + z + rot
 }
 
 function run(ctx, cmd) {
@@ -46,6 +46,24 @@ function runSafe(ctx, cmd) {
 // scheduleInTicks n'existe pas en KubeJS Rhino → on compte les ticks manuellement
 
 var PENDING = []
+
+// ── File de slots libres (îles supprimées réutilisables) ─────────────────────
+function popFreeSlot(srv) {
+  var data = srv.overworld().persistentData
+  var str = data.contains('freeIslandSlots') ? data.getString('freeIslandSlots') : ''
+  if (!str || str.length === 0) return -1
+  var parts = str.split(',')
+  var slot = parseInt(parts[0])
+  data.putString('freeIslandSlots', parts.slice(1).join(','))
+  return isNaN(slot) ? -1 : slot
+}
+
+function pushFreeSlot(srv, slot) {
+  if (slot < 0) return
+  var data = srv.overworld().persistentData
+  var str = data.contains('freeIslandSlots') ? data.getString('freeIslandSlots') : ''
+  data.putString('freeIslandSlots', str.length > 0 ? str + ',' + slot : '' + slot)
+}
 
 ServerEvents.tick(function(event) {
   if (PENDING.length === 0) return
@@ -129,15 +147,19 @@ ServerEvents.tick(function(event) {
             try { d.execute('execute in ' + job.executeIn + ' run fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', s) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
           }
           try { srv.runCommandSilent('execute in ' + job.executeIn + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
+          pushFreeSlot(srv, job.slot)
           var adminPl = job.adminName ? srv.getPlayerList().getPlayerByName(job.adminName) : null
           if (adminPl) adminPl.tell(Text.green('Île de ' + job.name + ' supprimée avec succès.'))
         } else {
-          // Suppression normale : joueur est dans la dim îles, sa source est valide
+          // S'assurer que le joueur est bien au spawn avant de toucher aux blocs
+          try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[island delete tp pre] ' + e) }
+          // Fill via source serveur + execute in <dim> (ps n'est plus dans la dim îles)
           for (var yy = CFG.barrierBottomY; yy <= yMax; yy += chunkH) {
             var yTop = Math.min(yy + chunkH - 1, yMax)
-            try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+            try { d.execute('execute in ' + dim + ' run fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', s) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
           }
-          try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[island delete tp] ' + e) }
+          try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
+          pushFreeSlot(srv, job.slot)
           if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
         }
       }
@@ -340,7 +362,9 @@ ServerEvents.commandRegistry(function(event) {
     var p = ctx.source.player
     if (!p) return 0
     try {
-      ctx.source.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch))
+      var d = ctx.source.server.getCommands().getDispatcher()
+      var s = ctx.source.server.createCommandSourceStack().withPermission(4)
+      d.execute(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch), s)
       p.tell(Text.green('Téléporté au spawn !'))
     } catch(e) { p.tell(Text.red('Erreur spawn : ' + e)) }
     return 1
@@ -425,7 +449,7 @@ ServerEvents.commandRegistry(function(event) {
         var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
         if (!isNaN(ix) && !isNaN(iz)) {
           try {
-            ctx.source.server.runCommandSilent(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2))
+            ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2), ctx.source.server.createCommandSourceStack().withPermission(4))
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {
@@ -434,32 +458,69 @@ ServerEvents.commandRegistry(function(event) {
         }
         return 1
       })
-      .then(C.literal('delete').executes(function(ctx) {
-        var p = ctx.source.player
-        if (!p) return 0
-        var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
-        var parts = str ? str.split(':') : []
-        var ix = parts.length === 2 ? parseInt(parts[0]) : NaN
-        var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
-        if (isNaN(ix) || isNaN(iz)) {
-          p.tell(Text.red("Vous n'avez pas d'île à supprimer."))
+      .then(C.literal('delete')
+        .executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+          if (!str || str.split(':').length !== 2) {
+            p.tell(Text.red("Vous n'avez pas d'île à supprimer."))
+            return 1
+          }
+          var Component  = Java.loadClass('net.minecraft.network.chat.Component')
+          var Style      = Java.loadClass('net.minecraft.network.chat.Style')
+          var ClickEvent = Java.loadClass('net.minecraft.network.chat.ClickEvent')
+          var ChatFmt    = Java.loadClass('net.minecraft.ChatFormatting')
+          p.tell(Component.literal('⚠ Supprimer votre île définitivement ?').setStyle(
+            Style.EMPTY.applyFormat(ChatFmt.RED).applyFormat(ChatFmt.BOLD)
+          ))
+          p.tell(
+            Component.literal('[Confirmer]').setStyle(
+              Style.EMPTY.applyFormat(ChatFmt.GREEN).applyFormat(ChatFmt.BOLD)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, '/is delete confirm'))
+            )
+            .append(Component.literal('  '))
+            .append(Component.literal('[Annuler]').setStyle(
+              Style.EMPTY.applyFormat(ChatFmt.GRAY).applyFormat(ChatFmt.BOLD)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, '/is delete cancel'))
+            ))
+          )
           return 1
-        }
-        try {
-          var dim = CFG.islandDim
-          var src = ctx.source.withPermission(4)
-          var disp = ctx.source.server.getCommands().getDispatcher()
-          // Téléporter sur l'île pour charger les chunks, puis fill via pending job
-          p.server.runCommandSilent(tp(p.username, dim, ix + CFG.islandSize/2, CFG.islandFloorY + 50, iz + CFG.islandSize/2))
-          p.persistentData.remove('island')
-          PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40 })
-          p.tell(Text.yellow('Suppression de l\'île en cours...'))
-        } catch(e) {
-          console.error('[/is delete] ' + e)
-          p.tell(Text.red('Erreur /is delete : ' + e))
-        }
-        return 1
-      }))
+        })
+        .then(C.literal('confirm').executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+          var parts = str ? str.split(':') : []
+          var ix = parts.length === 2 ? parseInt(parts[0]) : NaN
+          var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
+          if (isNaN(ix) || isNaN(iz)) {
+            p.tell(Text.red("Vous n'avez pas d'île à supprimer."))
+            return 1
+          }
+          try {
+            var dim = CFG.islandDim
+            var slotToDel = p.persistentData.contains('islandSlot') ? p.persistentData.getInt('islandSlot') : -1
+            // Ramener au spawn d'abord, puis forceload les chunks depuis le serveur
+            p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch))
+            p.persistentData.remove('island')
+            p.persistentData.remove('islandSlot')
+            try { p.server.runCommandSilent('execute in ' + dim + ' run forceload add ' + ix + ' ' + iz) } catch(e2) {}
+            PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40, slot: slotToDel })
+            p.tell(Text.yellow('Suppression de l\'île en cours...'))
+          } catch(e) {
+            console.error('[/is delete confirm] ' + e)
+            p.tell(Text.red('Erreur /is delete : ' + e))
+          }
+          return 1
+        }))
+        .then(C.literal('cancel').executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          p.tell(Text.gray('Suppression annulée.'))
+          return 1
+        }))
+      )
       .then(C.literal('create').executes(function(ctx) {
         var p = ctx.source.player
         if (!p) return 0
@@ -471,12 +532,16 @@ ServerEvents.commandRegistry(function(event) {
         }
         try {
           var overworld = ctx.source.server.overworld()
-          var slot = overworld.persistentData.getInt('islandCounter')
-          overworld.persistentData.putInt('islandCounter', slot + 1)
+          var slot = popFreeSlot(ctx.source.server)
+          if (slot < 0) {
+            slot = overworld.persistentData.getInt('islandCounter')
+            overworld.persistentData.putInt('islandCounter', slot + 1)
+          }
           var sc = spiralCoords(slot)
           var ix2 = CFG.islandStartX + sc[0] * CFG.islandSpacing
           var iz2 = CFG.islandStartZ + sc[1] * CFG.islandSpacing
           p.persistentData.putString('island', ix2 + ':' + iz2)
+          p.persistentData.putInt('islandSlot', slot)
           p.tell(Text.yellow('Génération de votre île...'))
 
           var dim = CFG.islandDim
@@ -639,6 +704,25 @@ ServerEvents.commandRegistry(function(event) {
   )
 })
 
+// ── Commande /coffre ─────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  event.register(
+    C.literal('coffre')
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        try {
+          var d = ctx.source.server.getCommands().getDispatcher()
+          var s = ctx.source.server.createCommandSourceStack().withPermission(4)
+          d.execute(tp(p.username, CFG.coffreDim, CFG.coffreX, CFG.coffreY, CFG.coffreZ, CFG.coffreYaw, CFG.cofrePitch), s)
+        } catch(e) { p.tell(Text.red('Erreur /coffre : ' + e)) }
+        return 1
+      })
+  )
+})
+
 // ── Protection spawn ──────────────────────────────────────────────────────────
 
 // ── Stockage des rôles côté serveur (survit aux redémarrages) ────────────────
@@ -706,7 +790,9 @@ ServerEvents.commandRegistry(function(event) {
                   try { srv.runCommandSilent(tp(targetName, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) {}
                 }
 
+                var targetSlot = target.persistentData.contains('islandSlot') ? target.persistentData.getInt('islandSlot') : -1
                 target.persistentData.remove('island')
+                target.persistentData.remove('islandSlot')
                 target.tell(Text.red('Votre île a été supprimée par un administrateur.'))
 
                 // Forceload pour que le fill puisse s'exécuter dans 2 secondes
@@ -721,6 +807,7 @@ ServerEvents.commandRegistry(function(event) {
                   name:      targetName,
                   y:         CFG.islandFloorY,
                   ticks:     40,
+                  slot:      targetSlot,
                   executeIn: CFG.islandDim,
                   adminName: adminName
                 })
