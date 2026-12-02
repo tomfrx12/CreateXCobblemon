@@ -1,5 +1,5 @@
 import { join, dirname } from 'path'
-import { pathExists, ensureDir } from 'fs-extra'
+import { pathExists, ensureDir, writeJson } from 'fs-extra'
 import { createWriteStream } from 'fs'
 import { get as httpsGet } from 'https'
 import { get as httpGet } from 'http'
@@ -56,7 +56,6 @@ export function isNeoForgeInstalled(gameDir: string): Promise<boolean> {
 async function ensureLauncherProfiles(gameDir: string): Promise<void> {
   const profilesPath = join(gameDir, 'launcher_profiles.json')
   if (await pathExists(profilesPath)) return
-  const { writeJson } = await import('fs-extra')
   await writeJson(profilesPath, {
     profiles: {},
     selectedProfile: '(Default)',
