@@ -1,6 +1,5 @@
 // ── Menu /is ──────────────────────────────────────────────────────────────────
 // CFG défini dans _config.js (chargé en premier grâce au préfixe _)
-// InventoryEvents n'existe pas dans KubeJS 6 → menu en texte JSON cliquable.
 
 function islandTp(playerName, dim, bx, by, bz) {
   var x = (Math.floor(bx) + 0) + '.5'
@@ -19,36 +18,90 @@ function getIslandCoords(p) {
   return [ix, iz]
 }
 
-// ── Menu texte cliquable ──────────────────────────────────────────────────────
+// ── GUI inventaire /is menu ───────────────────────────────────────────────────
+// ChestMenu a un constructeur private → on étend AbstractContainerMenu directement.
+// Slots 0-26 = chest 3 lignes, 27-62 = inventaire joueur.
 
-function sendIsMenu(p) {
-  var Component  = Java.loadClass('net.minecraft.network.chat.Component')
-  var Style      = Java.loadClass('net.minecraft.network.chat.Style')
-  var ClickEvent = Java.loadClass('net.minecraft.network.chat.ClickEvent')
-  var HoverEvent = Java.loadClass('net.minecraft.network.chat.HoverEvent')
-  var ChatFmt    = Java.loadClass('net.minecraft.ChatFormatting')
+function openIsMenu(p) {
+  var AbstractContainerMenu = Java.loadClass('net.minecraft.world.inventory.AbstractContainerMenu')
+  var Slot             = Java.loadClass('net.minecraft.world.inventory.Slot')
+  var SimpleContainer  = Java.loadClass('net.minecraft.world.SimpleContainer')
+  var SimpleMenuProvider = Java.loadClass('net.minecraft.world.SimpleMenuProvider')
+  var MenuType         = Java.loadClass('net.minecraft.world.inventory.MenuType')
+  var ItemStack        = Java.loadClass('net.minecraft.world.item.ItemStack')
+  var Items            = Java.loadClass('net.minecraft.world.item.Items')
+  var DataComponents   = Java.loadClass('net.minecraft.core.component.DataComponents')
+  var Component        = Java.loadClass('net.minecraft.network.chat.Component')
+  var Style            = Java.loadClass('net.minecraft.network.chat.Style')
+  var ChatFmt          = Java.loadClass('net.minecraft.ChatFormatting')
 
-  // applyFormat(ChatFormatting) est sans ambiguïté pour Rhino (contrairement à withColor)
-  function btn(label, colorFmt, cmd, hint) {
-    var ce    = new ClickEvent(ClickEvent.Action.RUN_COMMAND, cmd)
-    var he    = new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hint))
-    var style = Style.EMPTY
-      .applyFormat(colorFmt)
-      .applyFormat(ChatFmt.BOLD)
-      .withClickEvent(ce)
-      .withHoverEvent(he)
-    return Component.literal(label).setStyle(style)
+  var srv   = p.server
+  var uname = '' + p.username
+
+  function icon(item, label, fmt) {
+    var stack = new ItemStack(item)
+    stack.set(DataComponents.CUSTOM_NAME,
+      Component.literal(label).setStyle(Style.EMPTY.applyFormat(fmt).applyFormat(ChatFmt.BOLD))
+    )
+    return stack
   }
 
-  p.tell(Component.literal('▬▬▬▬▬ Menu Île ▬▬▬▬▬').setStyle(
-    Style.EMPTY.applyFormat(ChatFmt.GOLD).applyFormat(ChatFmt.BOLD)
-  ))
-  p.tell(btn('  ► Aller sur mon île', ChatFmt.GREEN,  '/is go',      'Téléportation sur votre île'))
-  p.tell(btn('  ► Améliorations',     ChatFmt.AQUA,   '/is upgrade', 'Voir les catégories d\'amélioration'))
-  p.tell(btn('  ► Joueurs',           ChatFmt.YELLOW, '/is joueurs', 'Joueurs de votre île'))
-  p.tell(Component.literal('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬').setStyle(
-    Style.EMPTY.applyFormat(ChatFmt.GOLD)
-  ))
+  function filler() {
+    var stack = new ItemStack(Items.GRAY_STAINED_GLASS_PANE)
+    stack.set(DataComponents.CUSTOM_NAME, Component.literal(' '))
+    return stack
+  }
+
+  // Remplissage du chest 3×9 (27 slots)
+  var cnt = new SimpleContainer(27)
+  for (var i = 0; i < 27; i++) cnt.setItem(i, filler())
+  cnt.setItem(11, icon(Items.GRASS_BLOCK, '► Aller sur mon île', ChatFmt.GREEN))
+  cnt.setItem(13, icon(Items.ANVIL,       '► Améliorations',     ChatFmt.AQUA))
+  cnt.setItem(15, icon(Items.PLAYER_HEAD, '► Joueurs',           ChatFmt.YELLOW))
+
+  // Extension d'AbstractContainerMenu : clicked() intercepte les clics sans déplacer d'items
+  var IslandMenu = Java.extend(AbstractContainerMenu, {
+    quickMoveStack: function(pl, idx) { return ItemStack.EMPTY },
+    stillValid:     function(pl)      { return true },
+    clicked: function(slotId, button, clickType, pl) {
+      if (slotId === 11) {
+        pl.closeContainer()
+        srv.runCommandSilent('execute as ' + uname + ' run is go')
+      } else if (slotId === 13) {
+        pl.closeContainer()
+        srv.runCommandSilent('execute as ' + uname + ' run is upgrade')
+      } else if (slotId === 15) {
+        pl.closeContainer()
+        srv.runCommandSilent('execute as ' + uname + ' run is joueurs')
+      }
+      // Pas de super.clicked() → aucun déplacement d'items possible
+    }
+  })
+
+  var title = Component.literal('Menu Île').setStyle(Style.EMPTY.applyFormat(ChatFmt.GOLD))
+
+  p.openMenu(new SimpleMenuProvider(function(id, inv, pl) {
+    var menu = new IslandMenu(MenuType.GENERIC_9x3, id)
+
+    // Slots chest (GUI)
+    for (var row = 0; row < 3; row++) {
+      for (var col = 0; col < 9; col++) {
+        menu.addSlot(new Slot(cnt, row * 9 + col, 8 + col * 18, 18 + row * 18))
+      }
+    }
+    // Inventaire joueur (3 lignes)
+    for (var row2 = 0; row2 < 3; row2++) {
+      for (var col2 = 0; col2 < 9; col2++) {
+        menu.addSlot(new Slot(inv, col2 + row2 * 9 + 9, 8 + col2 * 18, 103 + row2 * 18))
+      }
+    }
+    // Barre rapide
+    for (var i = 0; i < 9; i++) {
+      menu.addSlot(new Slot(inv, i, 8 + i * 18, 161))
+    }
+
+    return menu
+  }, title))
 }
 
 // ── Sous-commandes /is ────────────────────────────────────────────────────────
@@ -64,7 +117,7 @@ ServerEvents.commandRegistry(function(event) {
       .then(C.literal('menu').executes(function(ctx) {
         var p = ctx.source.player
         if (!p) return 0
-        try { sendIsMenu(p) } catch(e) {
+        try { openIsMenu(p) } catch(e) {
           console.error('[/is menu] ' + e)
           p.tell(Text.red('Erreur /is menu : ' + e))
         }
