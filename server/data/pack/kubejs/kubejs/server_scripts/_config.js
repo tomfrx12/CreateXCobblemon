@@ -10,9 +10,9 @@ var CFG = {
   resourceDim: 'minecraft:overworld',
 
   // ── Spawn ────────────────────────────────────────────
-  spawnX: 0,
-  spawnY: 102,
-  spawnZ: 0,
+  spawnX: 1,
+  spawnY: 115,
+  spawnZ: -2,
   spawnBorderSize: 100000,  // diamètre de la zone spawn
 
   // ── Monde ressource ──────────────────────────────────
