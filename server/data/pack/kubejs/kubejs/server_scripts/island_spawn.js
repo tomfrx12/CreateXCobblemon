@@ -496,7 +496,7 @@ ServerEvents.commandRegistry(function(event) {
         return 1
       }))
       .then(C.literal('reset')
-        .requires(function(src) { return src.hasPermission(4) })
+        .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
         .executes(function(ctx) {
           var p = ctx.source.player
           if (!p) return 0
@@ -505,7 +505,7 @@ ServerEvents.commandRegistry(function(event) {
           return 1
         }))
       .then(C.literal('purge')
-        .requires(function(src) { return src.hasPermission(4) })
+        .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
         .executes(function(ctx) {
           var p = ctx.source.player
           if (!p) return 0
@@ -615,7 +615,6 @@ ServerEvents.commandRegistry(function(event) {
 
   event.register(
     C.literal('ec')
-      .requires(function(src) { return src.hasPermission(4) })
       .executes(function(ctx) {
         var p = ctx.source.player
         if (!p) return 0
@@ -636,7 +635,7 @@ ServerEvents.commandRegistry(function(event) {
   var C = event.commands
   event.register(
     C.literal('pc')
-      .requires(function(src) { return src.hasPermission(4) })
+      .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
   )
 })
 
