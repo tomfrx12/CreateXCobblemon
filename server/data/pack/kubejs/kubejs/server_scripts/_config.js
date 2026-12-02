@@ -24,14 +24,15 @@ var CFG = {
   resourceRandomRange: 500000,  // les coords aléatoires sont tirées dans [-range, +range]
 
   // ── Îles ─────────────────────────────────────────────
-  islandSize:    48,    // taille de la plateforme (blocs)
+  islandSize:    16,    // taille de la plateforme (blocs)
   islandFloorY:  64,    // hauteur du sol de l'île
   islandSpacing: 5000,  // distance entre chaque île (pas de la spirale)
   islandStartX:  0,     // centre de la spirale (X de la première île)
   islandStartZ:  0,     // centre de la spirale (Z de la première île)
 
-  // ── Worldborder ───────────────────────────────────────
-  // islandBorderSize conservé pour référence mais plus utilisé (remplacé par des blocs barrier)
-  islandBorderSize: 49,
+  // ── Bordures barrier des îles ─────────────────────────
+  // La dimension void va de y=0 à y=255 (min_y=0, height=256)
+  barrierBottomY: 0,    // y de départ des murs (plancher du monde)
+  barrierTopY:    255,  // y du plafond barrier (sommet du monde)
 
 }

@@ -64,13 +64,16 @@ ServerEvents.tick(function(event) {
         // fill avec source joueur (déjà dans islands dim, chunks garantis chargés)
         var sz = CFG.islandSize
         // ps = source du joueur déjà dans la dim îles (spectateur) → fill dans la bonne dimension
-        try { d.execute('fill ' + ix + ' ' + y + ' ' + iz + ' ' + (ix+sz) + ' ' + y + ' ' + (iz+sz) + ' minecraft:dirt', ps) } catch(e) { console.error('[island build fill] ' + e) }
-        // Boîte barrier autour de l'île : 4 murs y=0→319 + plancher à y-1
-        var wallTop = 319
-        try { d.execute('fill ' + (ix-1) + ' 0 ' + (iz-1)    + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz-1)    + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier N] ' + e) }
-        try { d.execute('fill ' + (ix-1) + ' 0 ' + (iz+sz+1) + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz+1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier S] ' + e) }
-        try { d.execute('fill ' + (ix-1) + ' 0 ' + iz         + ' ' + (ix-1)    + ' ' + wallTop + ' ' + (iz+sz)   + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier O] ' + e) }
-        try { d.execute('fill ' + (ix+sz+1) + ' 0 ' + iz      + ' ' + (ix+sz+1) + ' ' + wallTop + ' ' + (iz+sz)   + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier E] ' + e) }
+        // Plateforme 16×16 : fill de ix à ix+sz-1 (sz blocs, inclusif aux deux bouts)
+        try { d.execute('fill ' + ix + ' ' + y + ' ' + iz + ' ' + (ix+sz-1) + ' ' + y + ' ' + (iz+sz-1) + ' minecraft:dirt', ps) } catch(e) { console.error('[island build fill] ' + e) }
+        // Bordure barrier collée : murs à ix-1 / ix+sz (1 bloc hors de la plateforme)
+        var bBot = CFG.barrierBottomY, bTop = CFG.barrierTopY
+        try { d.execute('fill ' + (ix-1) + ' ' + bBot + ' ' + (iz-1)  + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz-1)  + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier N] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' ' + bBot + ' ' + (iz+sz) + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier S] ' + e) }
+        try { d.execute('fill ' + (ix-1) + ' ' + bBot + ' ' + iz      + ' ' + (ix-1)  + ' ' + bTop + ' ' + (iz+sz-1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier O] ' + e) }
+        try { d.execute('fill ' + (ix+sz) + ' ' + bBot + ' ' + iz     + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz-1) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier E] ' + e) }
+        // Plafond au sommet de la dimension
+        try { d.execute('fill ' + (ix-1) + ' ' + bTop + ' ' + (iz-1) + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier top] ' + e) }
         try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
         if (pl) { srv.runCommandSilent('gamemode survival ' + job.name); pl.tell(Text.green('Île créée !')) }
@@ -98,7 +101,11 @@ ServerEvents.tick(function(event) {
         }
         try { srv.runCommandSilent(tp(job.name, CFG.resourceDim, bx, safeY, bz)) } catch(e) { console.error('[resourceland tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run forceload remove ' + bx + ' ' + bz) } catch(e) {}
-        try { applyResourceBorder(srv, CFG.resourceX, CFG.resourceZ) } catch(e) { console.error('[resourceland border] ' + e) }
+        // Envoyer la bordure ressource uniquement au joueur qui vient d'arriver
+        try {
+          var resourcePl = srv.getPlayerList().getPlayerByName(job.name)
+          if (resourcePl) sendBorderToPlayer(resourcePl, CFG.resourceX, CFG.resourceZ, CFG.resourceBorderSize)
+        } catch(e) { console.error('[resourceland border] ' + e) }
       } else if (job.type === 'countdown') {
         if (job.count > 0) {
           showCountdown(event.server, job.count)
@@ -107,18 +114,31 @@ ServerEvents.tick(function(event) {
           doResourceReset(event.server)
         }
       } else if (job.type === 'delete') {
-        // Découpage en tranches de Y pour rester sous la limite de 32768 blocs par fill.
-        // La zone est étendue de 1 bloc de chaque côté (ix-1 à ix+sz+1) pour supprimer aussi les murs barrier.
+        // Découpage en tranches de Y (limite 32768 blocs par fill).
+        // Zone étendue de 1 de chaque côté pour inclure les murs barrier.
         var dsz = CFG.islandSize
-        var footprint = (dsz + 3) * (dsz + 3)  // +2 pour les 2 murs barrier de chaque côté
+        // Les murs barrier sont à ix-1 et ix+dsz → la zone à effacer va de ix-1 à ix+dsz
+        var footprint = (dsz + 2) * (dsz + 2)
         var chunkH = Math.max(1, Math.floor(32768 / footprint))
-        var yMax = 319
-        for (var yy = 0; yy <= yMax; yy += chunkH) {
-          var yTop = Math.min(yy + chunkH - 1, yMax)
-          try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz+1) + ' ' + yTop + ' ' + (iz+dsz+1) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+        var yMax = CFG.barrierTopY
+        if (job.executeIn) {
+          // Suppression admin : fill via "execute in <dim>" sans bouger personne
+          for (var yy = CFG.barrierBottomY; yy <= yMax; yy += chunkH) {
+            var yTop = Math.min(yy + chunkH - 1, yMax)
+            try { d.execute('execute in ' + job.executeIn + ' run fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', s) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+          }
+          try { srv.runCommandSilent('execute in ' + job.executeIn + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
+          var adminPl = job.adminName ? srv.getPlayerList().getPlayerByName(job.adminName) : null
+          if (adminPl) adminPl.tell(Text.green('Île de ' + job.name + ' supprimée avec succès.'))
+        } else {
+          // Suppression normale : joueur est dans la dim îles, sa source est valide
+          for (var yy = CFG.barrierBottomY; yy <= yMax; yy += chunkH) {
+            var yTop = Math.min(yy + chunkH - 1, yMax)
+            try { d.execute('fill ' + (ix-1) + ' ' + yy + ' ' + (iz-1) + ' ' + (ix+dsz) + ' ' + yTop + ' ' + (iz+dsz) + ' minecraft:air', ps) } catch(e) { console.error('[island delete fill y=' + yy + '] ' + e) }
+          }
+          try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[island delete tp] ' + e) }
+          if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
         }
-        try { srv.runCommandSilent(tp(job.name, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[island delete tp] ' + e) }
-        if (pl) pl.tell(Text.green('Île supprimée. Faites "/is create" pour en recréer une.'))
       }
     } catch(e) { console.error('[island job] ' + e) }
   }
@@ -142,15 +162,17 @@ ServerEvents.loaded(function(event) {
     event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder center ' + CFG.spawnX + ' ' + CFG.spawnZ)
     event.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set ' + CFG.spawnBorderSize)
   } catch(e) {}
-  try { event.server.runCommandSilent('execute in ' + CFG.islandDim + ' run worldborder set 59999968') } catch(e) {}
+  try { event.server.runCommandSilent('execute in ' + CFG.islandDim   + ' run worldborder set 59999968') } catch(e) {}
+  try { event.server.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder set 59999968') } catch(e) {}
 })
 
 function applyProtections(srv, name) {
   try { srv.runCommandSilent('attribute ' + name + ' minecraft:generic.fall_damage_multiplier base set 0') } catch(e) {}
 }
 
-// ── Confinement par position (remplace la worldborder per-île) ───────────────
-// Vérifie chaque seconde que les joueurs dans la dim îles restent dans leur zone.
+// ── Confinement par position ──────────────────────────────────────────────────
+// Suivi de la dimension précédente pour détecter les changements de dimension.
+var PREV_DIM = {}  // username → dernière dimension connue
 
 ServerEvents.tick(function(event) {
   if (event.server.tickCount % 20 !== 0) return
@@ -159,20 +181,49 @@ ServerEvents.tick(function(event) {
   for (var i = 0; i < players.size(); i++) {
     var pl = players.get(i)
     try {
-      if (String(pl.level.dimension).indexOf('islands') < 0) continue
-      var str = pl.persistentData.contains('island') ? pl.persistentData.getString('island') : ''
-      if (!str) continue
-      var parts = str.split(':')
-      if (parts.length !== 2) continue
-      var ix = parseInt(parts[0]), iz = parseInt(parts[1])
-      if (isNaN(ix) || isNaN(iz)) continue
-      var sz = CFG.islandSize
-      var margin = 3
-      var px = pl.x, pz = pl.z
-      if (px < ix - margin || px > ix + sz + margin || pz < iz - margin || pz > iz + sz + margin) {
-        try { srv.runCommandSilent(tp(pl.username, CFG.islandDim, ix + sz/2, CFG.islandFloorY + 1, iz + sz/2)) } catch(e) {}
-        pl.tell(Text.red('Vous ne pouvez pas quitter votre île !'))
+      var name = '' + pl.username
+      var dim  = String(pl.level.dimension)
+      var prev = PREV_DIM[name] || ''
+
+      // Détection changement de dimension
+      if (dim !== prev) {
+        if (prev.indexOf('overworld') >= 0 && dim.indexOf('overworld') < 0) {
+          // Vient de quitter l'overworld → reset la bordure pour ce joueur
+          resetBorderForPlayer(pl)
+        }
+        if (dim.indexOf('overworld') >= 0 && prev.indexOf('overworld') < 0) {
+          // Vient d'entrer dans l'overworld → envoyer la bordure ressource
+          sendBorderToPlayer(pl, CFG.resourceX, CFG.resourceZ, CFG.resourceBorderSize)
+        }
+        PREV_DIM[name] = dim
       }
+
+      if (dim.indexOf('islands') >= 0) {
+        // ── Confinement îles ───────────────────────────────────────────────
+        var str = pl.persistentData.contains('island') ? pl.persistentData.getString('island') : ''
+        if (!str) continue
+        var parts = str.split(':')
+        if (parts.length !== 2) continue
+        var ix = parseInt(parts[0]), iz = parseInt(parts[1])
+        if (isNaN(ix) || isNaN(iz)) continue
+        var sz = CFG.islandSize
+        var margin = 3
+        var px = pl.x, pz = pl.z
+        if (px < ix - margin || px > ix + sz + margin || pz < iz - margin || pz > iz + sz + margin) {
+          try { srv.runCommandSilent(tp(pl.username, CFG.islandDim, ix + sz/2, CFG.islandFloorY + 1, iz + sz/2)) } catch(e) {}
+          pl.tell(Text.red('Vous ne pouvez pas quitter votre île !'))
+        }
+
+      } else if (dim.indexOf('overworld') >= 0 && !isAdmin(pl)) {
+        // ── Confinement zone ressource ─────────────────────────────────────
+        var half = CFG.resourceBorderSize / 2
+        var rx = CFG.resourceX, rz = CFG.resourceZ
+        if (pl.x < rx - half || pl.x > rx + half || pl.z < rz - half || pl.z > rz + half) {
+          try { srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) {}
+          pl.tell(Text.red('Vous avez quitté la zone ressource !'))
+        }
+      }
+
     } catch(e) {}
   }
 })
@@ -180,8 +231,10 @@ ServerEvents.tick(function(event) {
 PlayerEvents.loggedIn(function(event) {
   var p = event.player
   applyProtections(p.server, '' + p.username)
+  // S'assurer que le joueur voit une bordure infinie à la connexion (il arrive au spawn)
+  resetBorderForPlayer(p)
+  PREV_DIM['' + p.username] = CFG.spawnDim
   try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
-  try { p.server.runCommandSilent('execute in ' + CFG.spawnDim + ' run worldborder set ' + CFG.spawnBorderSize) } catch(e) { console.error('[loggedIn wb reset] ' + e) }
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────
@@ -193,9 +246,36 @@ function broadcast(srv, msg) {
   for (var i = 0; i < players.size(); i++) players.get(i).tell(msg)
 }
 
+// ── Worldborder par joueur (paquets directs) ──────────────────────────────────
+// Les commandes /worldborder envoient des paquets à TOUS les clients connectés.
+// On envoie à la place ClientboundInitializeBorderPacket directement au joueur
+// concerné, pour que seuls les joueurs dans l'overworld voient la bordure ressource.
+
+var WorldBorder              = Java.loadClass('net.minecraft.world.level.border.WorldBorder')
+var InitBorderPacket         = Java.loadClass('net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket')
+
+function sendBorderToPlayer(pl, cx, cz, size) {
+  try {
+    var wb = new WorldBorder()
+    wb.setCenter(cx, cz)
+    wb.setSize(size)
+    pl.connection.send(new InitBorderPacket(wb))
+  } catch(e) { console.error('[sendBorderToPlayer] ' + e) }
+}
+
 function applyResourceBorder(srv, rx, rz) {
-  try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder center ' + rx + ' ' + rz) } catch(e) { console.error('[resource border center] ' + e) }
-  try { srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder set ' + CFG.resourceBorderSize) } catch(e) { console.error('[resource border set] ' + e) }
+  var players = srv.getPlayerList().getPlayers()
+  for (var i = 0; i < players.size(); i++) {
+    var pl = players.get(i)
+    if (String(pl.level.dimension).indexOf('overworld') >= 0) {
+      sendBorderToPlayer(pl, rx, rz, CFG.resourceBorderSize)
+    }
+  }
+}
+
+// Envoie une bordure "infinie" (reset) à un joueur quittant l'overworld
+function resetBorderForPlayer(pl) {
+  sendBorderToPlayer(pl, 0, 0, 59999968)
 }
 
 function doResourceReset(srv) {
@@ -220,17 +300,13 @@ function doResourceReset(srv) {
         try {
           if (getPlayerDim(pl).indexOf('overworld') >= 0) {
             srv.runCommandSilent(tp(pl.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ))
+            // Renvoyé au spawn → reset la bordure pour ce joueur
+            resetBorderForPlayer(pl)
             pl.tell(Text.yellow('Le monde ressource se réinitialise, retour au spawn !'))
           }
         } catch(e2) { console.error('[resource reset] tp : ' + e2) }
       }
     } catch(e) { console.error('[resource reset] tp loop : ' + e) }
-    // Reset la bordure à max immédiatement : les joueurs au spawn ne voient plus les coins rouges
-    // La bordure 15000 sera reappliquée quand quelqu'un fera /resource
-    try {
-      srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder center 0 0')
-      srv.runCommandSilent('execute in ' + CFG.resourceDim + ' run worldborder set 59999968')
-    } catch(e) { console.error('[resource reset] border reset : ' + e) }
     try { broadcast(srv, Text.yellow('[Ressource] Monde réinitialisé ! Coords : ' + rx + ', ' + rz)) } catch(e) { console.error('[resource reset] broadcast : ' + e) }
   } catch(e) { console.error('[resource reset] FATAL : ' + e) }
 }
@@ -563,6 +639,73 @@ function isAdmin(player) {
   if (player.persistentData.contains('role') && player.persistentData.getString('role') === 'admin') return true
   try { return player.server.getPlayerList().isOp(player.getGameProfile()) } catch(e) { return false }
 }
+
+// ── Commande /is delete <joueur> (admin) ─────────────────────────────────────
+// Brigadier fusionne ce nœud avec le /is existant.
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  var StringArgumentType = Java.loadClass('com.mojang.brigadier.arguments.StringArgumentType')
+
+  event.register(
+    C.literal('is')
+      .then(
+        C.literal('delete')
+          .then(
+            C.argument('joueur', StringArgumentType.word())
+              .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
+              .executes(function(ctx) {
+                var src = ctx.source
+                var srv = src.server
+                var targetName = StringArgumentType.getString(ctx, 'joueur')
+
+                var target = srv.getPlayerList().getPlayerByName(targetName)
+                if (!target) {
+                  src.sendFailure(Text.red(targetName + ' n\'est pas connecté. Le joueur doit être en ligne pour la suppression forcée.'))
+                  return 1
+                }
+
+                var str = target.persistentData.contains('island') ? target.persistentData.getString('island') : ''
+                var parts = str ? str.split(':') : []
+                var ix = parts.length === 2 ? parseInt(parts[0]) : NaN
+                var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
+
+                if (isNaN(ix) || isNaN(iz)) {
+                  src.sendFailure(Text.red(targetName + ' n\'a pas d\'île.'))
+                  return 1
+                }
+
+                // Sortir la cible de son île si elle y est
+                if (String(target.level.dimension).indexOf('islands') >= 0) {
+                  try { srv.runCommandSilent(tp(targetName, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ)) } catch(e) {}
+                }
+
+                target.persistentData.remove('island')
+                target.tell(Text.red('Votre île a été supprimée par un administrateur.'))
+
+                // Forceload pour que le fill puisse s'exécuter dans 2 secondes
+                try { srv.runCommandSilent('execute in ' + CFG.islandDim + ' run forceload add ' + ix + ' ' + iz) } catch(e) {}
+
+                var adminName = src.player ? '' + src.player.username : 'console'
+                PENDING.push({
+                  type:      'delete',
+                  ix:        ix,
+                  iz:        iz,
+                  dim:       CFG.islandDim,
+                  name:      targetName,
+                  y:         CFG.islandFloorY,
+                  ticks:     40,
+                  executeIn: CFG.islandDim,
+                  adminName: adminName
+                })
+
+                src.sendSuccess(Text.yellow('Suppression de l\'île de §b' + targetName + '§e en cours...'), true)
+                return 1
+              })
+          )
+      )
+  )
+})
 
 BlockEvents.broken(function(event) {
   if (String(event.block.level.dimension).indexOf('kubejs:spawn') >= 0) {
