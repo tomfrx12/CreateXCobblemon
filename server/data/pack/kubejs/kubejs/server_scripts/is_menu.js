@@ -38,34 +38,5 @@ ServerEvents.commandRegistry(function(event) {
         return 1
       }))
 
-      // /is up (alias upgrade)
-      .then(C.literal('up').executes(function(ctx) {
-        var p = ctx.source.player
-        if (!p) return 0
-        p.tell(Text.aqua('Améliorations — disponible prochainement !'))
-        return 1
-      }))
-
-      // /is upgrade
-      .then(C.literal('upgrade').executes(function(ctx) {
-        var p = ctx.source.player
-        if (!p) return 0
-        p.tell(Text.aqua('Améliorations — disponible prochainement !'))
-        return 1
-      }))
-
-      // /is joueurs
-      .then(C.literal('joueurs').executes(function(ctx) {
-        var p = ctx.source.player
-        if (!p) return 0
-        var coords = getIslandCoords(p)
-        if (coords) {
-          p.tell(Text.yellow('Joueurs de l\'île :'))
-          p.tell(Text.white('  ' + p.username + ' (propriétaire)'))
-        } else {
-          p.tell(Text.yellow("Vous n'avez pas encore d'île."))
-        }
-        return 1
-      }))
   )
 })
