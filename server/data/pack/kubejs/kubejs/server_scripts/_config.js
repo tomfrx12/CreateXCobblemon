@@ -37,6 +37,14 @@ var CFG = {
   barrierBottomY: 0,    // y de départ des murs (plancher du monde)
   barrierTopY:    255,  // y du plafond barrier (sommet du monde)
 
+  // ── Centre ───────────────────────────────────────────
+  centreDim: 'kubejs:spawn',
+  centreX:   60,
+  centreY:   113,
+  centreZ:   -31,
+  centreYaw: 180,   // 180 = Nord
+  centrePitch: 0,
+
   // ── Coffre ───────────────────────────────────────────
   coffreDim: 'kubejs:spawn',
   coffreX:   3,

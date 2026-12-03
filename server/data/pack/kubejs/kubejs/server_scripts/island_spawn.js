@@ -255,6 +255,10 @@ PlayerEvents.loggedIn(function(event) {
   var p = event.player
   // Restaurer le rôle depuis le stockage serveur (persistentData ne survit pas aux restarts)
   var role = loadRole(p.server, '' + p.username)
+  // Les OPs sont toujours admin, même sans /role set explicite
+  if (!role) {
+    try { if (p.server.getPlayerList().isOp(p.getGameProfile())) role = 'admin' } catch(e) {}
+  }
   if (role) { p.persistentData.putString('role', role) }
   else       { p.persistentData.remove('role') }
   applyProtections(p.server, '' + p.username)
@@ -376,7 +380,7 @@ ServerEvents.commandRegistry(function(event) {
       .executes(function(ctx) {
         var p = ctx.source.player
         if (!p) return 0
-        var RTP_CD = 10 * 60 * 20
+        var RTP_CD = 5 * 60 * 20
         var lastRtp = p.persistentData.getInt('lastRtpTick')
         var now = ctx.source.server.tickCount
         var elapsed = now - lastRtp
@@ -415,7 +419,7 @@ ServerEvents.commandRegistry(function(event) {
       p.tell(Text.red('Vous devez être dans le monde ressource pour utiliser /rtp.'))
       return 1
     }
-    var RTP_CD = 10 * 60 * 20
+    var RTP_CD = 5 * 60 * 20
     var lastRtp = p.persistentData.getInt('lastRtpTick')
     var now = ctx.source.server.tickCount
     var elapsed = now - lastRtp
@@ -602,6 +606,7 @@ ServerEvents.commandRegistry(function(event) {
                   if (pl) {
                     pl.persistentData.putString('role', 'admin')
                     saveRole(src.server, name, 'admin')
+                    try { src.server.runCommandSilent('save-all') } catch(e) {}
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     try { src.server.runCommandSilent('team join cg_admin ' + name) } catch(e) {}
                     pl.tell(Text.green('Vous êtes maintenant admin.'))
@@ -620,6 +625,7 @@ ServerEvents.commandRegistry(function(event) {
                   if (pl) {
                     pl.persistentData.putString('role', 'helper')
                     saveRole(src.server, name, 'helper')
+                    try { src.server.runCommandSilent('save-all') } catch(e) {}
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     try { src.server.runCommandSilent('team join cg_helper ' + name) } catch(e) {}
                     pl.tell(Text.aqua('Vous êtes maintenant helper.'))
@@ -638,6 +644,7 @@ ServerEvents.commandRegistry(function(event) {
                   if (pl) {
                     pl.persistentData.remove('role')
                     saveRole(src.server, name, null)
+                    try { src.server.runCommandSilent('save-all') } catch(e) {}
                     try { src.server.runCommandSilent('team leave ' + name) } catch(e) {}
                     pl.tell(Text.yellow('Votre rôle a été réinitialisé.'))
                     src.sendSuccess(Text.yellow(name + ' → joueur'), true)
@@ -701,6 +708,25 @@ ServerEvents.commandRegistry(function(event) {
   event.register(
     C.literal('pc')
       .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
+  )
+})
+
+// ── Commande /centre ─────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  event.register(
+    C.literal('centre')
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        try {
+          var d = ctx.source.server.getCommands().getDispatcher()
+          var s = ctx.source.server.createCommandSourceStack().withPermission(4)
+          d.execute(tp(p.username, CFG.centreDim, CFG.centreX, CFG.centreY, CFG.centreZ, CFG.centreYaw, CFG.centrePitch), s)
+        } catch(e) { p.tell(Text.red('Erreur /centre : ' + e)) }
+        return 1
+      })
   )
 })
 
