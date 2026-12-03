@@ -80,19 +80,44 @@ function downloadFile(
 ): Promise<void> {
   return new Promise(async (resolve, reject) => {
     await ensureDir(dirname(destPath))
-    const res = await httpFetch(url)
+    let res: IncomingMessage
+    try {
+      res = await httpFetch(url)
+    } catch (e) {
+      return reject(e)
+    }
+
+    if (res.statusCode && res.statusCode >= 400) {
+      res.resume()
+      return reject(new Error(`HTTP ${res.statusCode} pour ${url}`))
+    }
+
     const total = parseInt(res.headers['content-length'] ?? '0', 10)
     let transferred = 0
 
     const dest = createWriteStream(destPath)
+
+    // Timeout de 30s sans données reçues
+    let timer = setTimeout(() => {
+      res.destroy()
+      dest.destroy()
+      reject(new Error(`Timeout téléchargement : ${url}`))
+    }, 30_000)
+
     res.on('data', (chunk: Buffer) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        res.destroy()
+        dest.destroy()
+        reject(new Error(`Timeout téléchargement : ${url}`))
+      }, 30_000)
       transferred += chunk.length
       onProgress?.(transferred, total)
     })
     res.pipe(dest)
-    dest.on('finish', resolve)
-    dest.on('error', reject)
-    res.on('error', reject)
+    dest.on('finish', () => { clearTimeout(timer); resolve() })
+    dest.on('error', (e) => { clearTimeout(timer); reject(e) })
+    res.on('error', (e) => { clearTimeout(timer); reject(e) })
   })
 }
 
@@ -167,6 +192,7 @@ export async function syncPack(
 
     onProgress({ type: 'downloading', progress: Math.round((i / filesToSync.length) * 100), file: file.path, speed: 0 })
 
+    try {
     await downloadFile(file.url, localPath, (transferred, total) => {
       const now = Date.now()
       const elapsed = (now - lastTime) / 1000
@@ -183,6 +209,11 @@ export async function syncPack(
         speed: lastSpeed
       })
     })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      onProgress({ type: 'error', message: `Erreur téléchargement ${file.path} : ${msg}` })
+      return
+    }
   }
 
   await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
