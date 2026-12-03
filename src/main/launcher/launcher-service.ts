@@ -12,7 +12,7 @@ import { isShowdownReady, setupShowdown } from './showdown-setup'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
 const SERVER_HOST = '88.182.118.246'
-const SERVER_PORT = '16001'
+const SERVER_PORT = 16001
 
 // Never write the Minecraft access token to disk (logs get shared for support)
 function redact(text: string): string {
@@ -182,6 +182,11 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         if (classpath) v = v.replace(/\$\{classpath\}/g, classpath)
         v = v.replace(/\$\{version_name\}/g, NEOFORGE_VERSION)
         args[i] = v
+      }
+      // --quickPlayMultiplayer est l'arg MC 1.20+ pour la connexion directe
+      // On le pousse en fin de game args (après le main class separator)
+      if (!args.includes('--quickPlayMultiplayer')) {
+        args.push('--quickPlayMultiplayer', `${SERVER_HOST}:${SERVER_PORT}`)
       }
       appendFile(logFile, `[ARGS] ${redact(args.join(' '))}\n`).catch(() => {})
     })
