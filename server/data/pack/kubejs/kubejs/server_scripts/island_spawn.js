@@ -132,6 +132,12 @@ ServerEvents.tick(function(event) {
         } else {
           doResourceReset(event.server)
         }
+      } else if (job.type === 'welcome_popup') {
+        var guidePl = srv.getPlayerList().getPlayerByName(job.name)
+        if (guidePl && !guidePl.persistentData.contains('popupDismissed')) showWelcomePopup(guidePl)
+      } else if (job.type === 'clear_popup_book') {
+        var popPl = srv.getPlayerList().getPlayerByName(job.name)
+        if (popPl) srv.runCommandSilent('item replace entity ' + job.name + ' weapon.offhand with minecraft:air')
       } else if (job.type === 'delete') {
         // Découpage en tranches de Y (limite 32768 blocs par fill).
         // Zone étendue de 1 de chaque côté pour inclure les murs barrier.
@@ -266,6 +272,12 @@ PlayerEvents.loggedIn(function(event) {
   resetBorderForPlayer(p)
   PREV_DIM['' + p.username] = CFG.spawnDim
   try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
+  // Donner les items de départ au premier login
+  if (!p.persistentData.contains('starterItemsGiven')) {
+    p.persistentData.putByte('starterItemsGiven', 1)
+    try { p.give(Item.of('cobblemon:pokedex_red')) }   catch(e) { console.error('[starter pokedex] ' + e) }
+    try { p.give(Item.of('cobblenav:pokenav_item_base')) } catch(e) { console.error('[starter pokenav] ' + e) }
+  }
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────
