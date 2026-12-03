@@ -11,6 +11,8 @@ import { isNeoForgeInstalled, installNeoForge } from './neoforge-install'
 import { isShowdownReady, setupShowdown } from './showdown-setup'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
+const SERVER_HOST = '88.182.118.246'
+const SERVER_PORT = '16001'
 
 // Never write the Minecraft access token to disk (logs get shared for support)
 function redact(text: string): string {
@@ -203,6 +205,10 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       memory: {
         max: maxMem,
         min: Math.min(1024, maxMem)
+      },
+      server: {
+        host: SERVER_HOST,
+        port: SERVER_PORT
       },
       customArgs: neoforgeJvmArgs,
       overrides: {
