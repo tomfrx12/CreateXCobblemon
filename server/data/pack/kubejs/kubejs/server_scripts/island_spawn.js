@@ -132,12 +132,6 @@ ServerEvents.tick(function(event) {
         } else {
           doResourceReset(event.server)
         }
-      } else if (job.type === 'welcome_popup') {
-        var guidePl = srv.getPlayerList().getPlayerByName(job.name)
-        if (guidePl && !guidePl.persistentData.contains('popupDismissed')) showWelcomePopup(guidePl)
-      } else if (job.type === 'clear_popup_book') {
-        var popPl = srv.getPlayerList().getPlayerByName(job.name)
-        if (popPl) srv.runCommandSilent('item replace entity ' + job.name + ' weapon.offhand with minecraft:air')
       } else if (job.type === 'delete') {
         // Découpage en tranches de Y (limite 32768 blocs par fill).
         // Zone étendue de 1 de chaque côté pour inclure les murs barrier.
@@ -206,6 +200,8 @@ var PREV_DIM = {}  // username → dernière dimension connue
 ServerEvents.tick(function(event) {
   if (event.server.tickCount % 20 !== 0) return
   var srv = event.server
+  // Supprimer tous les advancements chaque seconde (toast + chat déjà bloqué par gamerule)
+  try { srv.runCommandSilent('advancement revoke @a everything') } catch(e) {}
   var players = srv.getPlayerList().getPlayers()
   for (var i = 0; i < players.size(); i++) {
     var pl = players.get(i)
@@ -278,6 +274,8 @@ PlayerEvents.loggedIn(function(event) {
     try { p.give(Item.of('cobblemon:pokedex_red')) }   catch(e) { console.error('[starter pokedex] ' + e) }
     try { p.give(Item.of('cobblenav:pokenav_item_base')) } catch(e) { console.error('[starter pokenav] ' + e) }
   }
+  // Révoquer les advancements à la connexion
+  try { p.server.runCommandSilent('advancement revoke ' + p.username + ' everything') } catch(e) {}
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────
