@@ -1,5 +1,5 @@
 {
-  "nextResetAt": 1795909781263,
+  "nextResetAt": 1796602788174,
   "targets": [
     {
       "itemId": "create:zinc_ingot",
@@ -7,29 +7,29 @@
       "difficulty": "SIMPLE"
     },
     {
-      "itemId": "create:mechanical_piston",
+      "itemId": "create:shaft",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:iron_sheet",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:andesite_tunnel",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:windmill_bearing",
       "quantity": 16,
       "difficulty": "MODERE"
     },
     {
-      "itemId": "create:copper_sheet",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:sturdy_sheet",
-      "quantity": 16,
-      "difficulty": "MODERE"
-    },
-    {
-      "itemId": "create:rose_quartz",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:cogwheel",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
+      "itemId": "create:mechanical_crafter",
+      "quantity": 2,
+      "difficulty": "EXPERT"
     }
   ],
   "completions": {}

@@ -1,28 +1,28 @@
 {
-  "nextResetAt": 1795909781274,
+  "nextResetAt": 1796602788193,
   "targets": [
     {
-      "species": "kommoo",
-      "rarity": "LEGENDARY"
+      "species": "scyther",
+      "rarity": "RARE"
     },
     {
-      "species": "tropius",
-      "rarity": "UNCOMMON"
-    },
-    {
-      "species": "litwick",
-      "rarity": "UNCOMMON"
-    },
-    {
-      "species": "misdreavus",
-      "rarity": "UNCOMMON"
-    },
-    {
-      "species": "starly",
+      "species": "caterpie",
       "rarity": "COMMON"
     },
     {
-      "species": "zubat",
+      "species": "patrat",
+      "rarity": "COMMON"
+    },
+    {
+      "species": "heracross",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "species": "taillow",
+      "rarity": "COMMON"
+    },
+    {
+      "species": "wingull",
       "rarity": "COMMON"
     }
   ],
