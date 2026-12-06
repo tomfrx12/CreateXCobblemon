@@ -1,0 +1,46 @@
+{
+  "_comment_name": "Display name. Can be a plain string or a translation key (looked up in lang files).",
+  "name": "Guide CreatMon",
+
+  "_comment_namespace": "Unique book ID. Must match the folder name. Used as the ResourceLocation namespace.",
+  "namespace": "creatmon",
+
+  "_comment_default_chapter": "Chapter file that opens by default when the book is first opened (without .md extension).",
+  "default_chapter": "sommaire",
+
+  "_comment_icon": "Book icon shown in the selector. Can be a PNG file from textures/ or an item ID like 'minecraft:book'.",
+  "icon": "minecraft:book",
+
+  "_comment_bg_music": "Background music file from sounds/ (without .ogg extension). Leave empty to disable.",
+  "bg_music": "",
+
+  "_comment_theme": "Theme override. IMPORTANT: if set to a theme ID (e.g. 'blood'), this book ALWAYS uses that theme and the player's selector choice is IGNORED. Leave EMPTY (\"\") to let the player's theme selection apply normally.",
+  "theme": "creatmon_theme",
+
+  "_comment_theme_selector": "Theme override for the BOOK SELECTOR screen when this book is the last active one. Same rules as 'theme'. Empty = no override.",
+  "theme_selector": "creatmon_theme",
+
+  "_comment_theme_diary": "Theme override for the DIARY screen when this book is the last active one. Same rules as 'theme'. Empty = no override.",
+  "theme_diary": "",
+
+  "_comment_cursor": "Cursor PNG for the book screen. Overrides player's UI choice while empty string falls back to UI.",
+  "cursor": "",
+
+  "_comment_cursor_selector": "Cursor for the book selector screen when this book is last active. Same rules as 'cursor'.",
+  "cursor_selector": "",
+
+  "_comment_cursor_diary": "Cursor for the diary screen when this book is last active. Same rules as 'cursor'.",
+  "cursor_diary": "",
+
+  "_comment_cursor_scale": "1..4. Applied on top of the cursor. Empty/0 = use UI value.",
+  "cursor_scale": 0,
+
+  "_comment_cursor_hotspot": "'center' or 'x,y'. Empty = use UI value.",
+  "cursor_hotspot": "",
+
+  "_comment_dev_only": "If true, the book is hidden for regular players (only visible when SHOW_DEV_MANUAL is enabled in guide-client.toml).",
+  "dev_only": false,
+
+  "_comment_index": "Sort order in the book selector. Lower = earlier. Books without this field go last (sorted by namespace).",
+  "index": 1
+}
