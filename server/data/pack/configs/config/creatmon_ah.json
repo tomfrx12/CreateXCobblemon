@@ -1,6 +1,11 @@
 {
   "listings": [],
   "inbox": {},
-  "priceHistory": {},
+  "priceHistory": {
+    "cobblemon:poke_ball": [
+      10,
+      10
+    ]
+  },
   "pendingBalances": {}
 }
