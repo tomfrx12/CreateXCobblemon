@@ -133,7 +133,7 @@ export async function checkForPackUpdate(): Promise<{
   return { hasUpdate: !local || local.version !== manifest.version, manifest }
 }
 
-const MANAGED_DIRS = ['mods', 'configs', 'kubejs']
+const MANAGED_DIRS = ['mods', 'configs', 'kubejs', 'config/guide']
 
 async function walkDir(dir: string): Promise<string[]> {
   if (!existsSync(dir)) return []
