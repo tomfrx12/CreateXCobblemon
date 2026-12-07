@@ -179,6 +179,7 @@ export async function syncPack(
 
   if (filesToSync.length === 0) {
     await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
+    await ensureResourcePackEnabled(gameDir!, 'CreateXCobblemon.zip')
     onProgress({ type: 'ready' })
     return
   }
