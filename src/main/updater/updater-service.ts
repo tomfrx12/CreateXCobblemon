@@ -218,7 +218,7 @@ export async function syncPack(
   }
 
   await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
-  await ensureResourcePackEnabled(gameDir!, 'CreateXCobblemon.zip')
+  await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon.zip', 'cobblemon_model_fix.zip'])
   onProgress({ type: 'ready' })
 }
 
