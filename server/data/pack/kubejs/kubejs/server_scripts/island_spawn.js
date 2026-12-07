@@ -200,6 +200,7 @@ var PREV_DIM = {}  // username → dernière dimension connue
 ServerEvents.tick(function(event) {
   if (event.server.tickCount % 20 !== 0) return
   var srv = event.server
+  try { srv.runCommandSilent('advancement revoke @a everything') } catch(e) {}
   var players = srv.getPlayerList().getPlayers()
   for (var i = 0; i < players.size(); i++) {
     var pl = players.get(i)
@@ -266,6 +267,7 @@ PlayerEvents.loggedIn(function(event) {
   resetBorderForPlayer(p)
   PREV_DIM['' + p.username] = CFG.spawnDim
   try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
+  try { p.server.runCommandSilent('advancement revoke ' + p.username + ' everything') } catch(e) {}
   // Donner les items de départ au premier login
   if (!p.persistentData.contains('starterItemsGiven')) {
     p.persistentData.putByte('starterItemsGiven', 1)
