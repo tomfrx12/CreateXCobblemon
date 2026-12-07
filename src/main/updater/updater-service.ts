@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { createReadStream, createWriteStream, existsSync } from 'fs'
-import { ensureDir, readJson, writeJson, readdir, remove } from 'fs-extra'
+import { ensureDir, readJson, writeJson, readdir, remove, readFile, writeFile } from 'fs-extra'
 import { join, dirname, relative } from 'path'
 import { get as httpsGet } from 'https'
 import { get as httpGet } from 'http'
@@ -133,7 +133,7 @@ export async function checkForPackUpdate(): Promise<{
   return { hasUpdate: !local || local.version !== manifest.version, manifest }
 }
 
-const MANAGED_DIRS = ['mods', 'configs', 'kubejs', 'config/guide']
+const MANAGED_DIRS = ['mods', 'configs', 'kubejs', 'config/guide', 'resourcepacks']
 
 async function walkDir(dir: string): Promise<string[]> {
   if (!existsSync(dir)) return []
@@ -217,5 +217,30 @@ export async function syncPack(
   }
 
   await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
+  await ensureResourcePackEnabled(gameDir!, 'CreateXCobblemon.zip')
   onProgress({ type: 'ready' })
+}
+
+async function ensureResourcePackEnabled(gameDir: string, packName: string): Promise<void> {
+  const optionsPath = join(gameDir, 'options.txt')
+  let content = existsSync(optionsPath) ? await readFile(optionsPath, 'utf8') : ''
+
+  const match = content.match(/^resourcePacks:\[(.*)\]$/m)
+  const current: string[] = match
+    ? match[1].split(',').map(s => s.trim()).filter(Boolean)
+    : []
+
+  const entry = `"${packName}"`
+  if (current.includes(entry)) return
+
+  current.push(entry)
+  const newLine = `resourcePacks:[${current.join(',')}]`
+
+  if (match) {
+    content = content.replace(/^resourcePacks:\[.*\]$/m, newLine)
+  } else {
+    content += (content.endsWith('\n') ? '' : '\n') + newLine + '\n'
+  }
+
+  await writeFile(optionsPath, content, 'utf8')
 }
