@@ -179,7 +179,7 @@ export async function syncPack(
 
   if (filesToSync.length === 0) {
     await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
-    await ensureResourcePackEnabled(gameDir!, 'CreateXCobblemon.zip')
+    await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon.zip', 'cobblemon_model_fix.zip'])
     onProgress({ type: 'ready' })
     return
   }
@@ -222,7 +222,7 @@ export async function syncPack(
   onProgress({ type: 'ready' })
 }
 
-async function ensureResourcePackEnabled(gameDir: string, packName: string): Promise<void> {
+async function ensureResourcePackEnabled(gameDir: string, packNames: string[]): Promise<void> {
   const optionsPath = join(gameDir, 'options.txt')
   let content = existsSync(optionsPath) ? await readFile(optionsPath, 'utf8') : ''
 
@@ -231,12 +231,17 @@ async function ensureResourcePackEnabled(gameDir: string, packName: string): Pro
     ? match[1].split(',').map(s => s.trim()).filter(Boolean)
     : []
 
-  const entry = `"file/${packName}"`
-  if (current.includes(entry)) return
+  let changed = false
+  for (const packName of packNames) {
+    const entry = `"file/${packName}"`
+    if (!current.includes(entry)) {
+      current.push(entry)
+      changed = true
+    }
+  }
+  if (!changed) return
 
-  current.push(entry)
   const newLine = `resourcePacks:[${current.join(',')}]`
-
   if (match) {
     content = content.replace(/^resourcePacks:\[.*\]$/m, newLine)
   } else {
