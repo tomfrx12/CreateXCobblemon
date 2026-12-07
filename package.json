@@ -1,6 +1,6 @@
 {
   "name": "createxcobblemon-launcher",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Launcher Minecraft custom pour le modpack CreateXCobblemon NeoForge 1.21.1",
   "main": "./out/main/index.js",
   "author": "CreateXCobblemon",
