@@ -231,7 +231,7 @@ async function ensureResourcePackEnabled(gameDir: string, packName: string): Pro
     ? match[1].split(',').map(s => s.trim()).filter(Boolean)
     : []
 
-  const entry = `"${packName}"`
+  const entry = `"file/${packName}"`
   if (current.includes(entry)) return
 
   current.push(entry)
