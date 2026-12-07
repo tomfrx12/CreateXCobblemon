@@ -200,8 +200,6 @@ var PREV_DIM = {}  // username → dernière dimension connue
 ServerEvents.tick(function(event) {
   if (event.server.tickCount % 20 !== 0) return
   var srv = event.server
-  // Supprimer tous les advancements chaque seconde (toast + chat déjà bloqué par gamerule)
-  try { srv.runCommandSilent('advancement revoke @a everything') } catch(e) {}
   var players = srv.getPlayerList().getPlayers()
   for (var i = 0; i < players.size(); i++) {
     var pl = players.get(i)
@@ -274,8 +272,6 @@ PlayerEvents.loggedIn(function(event) {
     try { p.give(Item.of('cobblemon:pokedex_red')) }   catch(e) { console.error('[starter pokedex] ' + e) }
     try { p.give(Item.of('cobblenav:pokenav_item_base')) } catch(e) { console.error('[starter pokenav] ' + e) }
   }
-  // Révoquer les advancements à la connexion
-  try { p.server.runCommandSilent('advancement revoke ' + p.username + ' everything') } catch(e) {}
 })
 
 // ── Commandes ─────────────────────────────────────────────────────────────────

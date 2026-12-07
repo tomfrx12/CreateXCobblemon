@@ -179,7 +179,7 @@ export async function syncPack(
 
   if (filesToSync.length === 0) {
     await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
-    await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon.zip', 'cobblemon_model_fix.zip'])
+    await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon_fixed.zip'])
     onProgress({ type: 'ready' })
     return
   }
@@ -218,7 +218,7 @@ export async function syncPack(
   }
 
   await saveLocalMeta(gameDir!, { version: manifest.version, installedAt: new Date().toISOString() })
-  await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon.zip', 'cobblemon_model_fix.zip'])
+  await ensureResourcePackEnabled(gameDir!, ['CreateXCobblemon_fixed.zip'])
   onProgress({ type: 'ready' })
 }
 
