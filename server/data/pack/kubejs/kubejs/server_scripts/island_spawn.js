@@ -132,6 +132,7 @@ ServerEvents.tick(function(event) {
         if (pl) {
           pl.persistentData.putInt('island_level', 1)
           pl.persistentData.putInt('island_size', sz)
+          try { srv.runCommandSilent('is data ' + job.name + ' 1 ' + sz + ' ' + job.name) } catch(e) {}
           srv.runCommandSilent('gamemode survival ' + job.name)
           pl.tell(Text.green('Île créée !'))
         }
@@ -155,6 +156,8 @@ ServerEvents.tick(function(event) {
           upl.persistentData.putString('island', newIx + ':' + newIz)
           upl.persistentData.putInt('island_level', job.newLevel)
           upl.persistentData.putInt('island_size', newSz)
+          var upgradeOwner = upl.persistentData.contains('island_owner') ? upl.persistentData.getString('island_owner') : 'none'
+          try { srv.runCommandSilent('is data ' + job.name + ' ' + job.newLevel + ' ' + newSz + ' ' + (upgradeOwner || 'none')) } catch(e) {}
           upl.tell(Text.green('✦ Île améliorée au niveau ' + job.newLevel + ' (' + newSz + 'x' + newSz + ') !'))
         }
       } else if (job.type === 'resourceborder') {
@@ -275,7 +278,9 @@ ServerEvents.tick(function(event) {
         if (prev.indexOf('islands') >= 0 && dim.indexOf('islands') < 0) {
           // Vient de quitter une île → effacer island_owner et syncer le HUD
           pl.persistentData.remove('island_owner')
-          try { srv.runCommandSilent('shop syncbal ' + name) } catch(e) {}
+          var lvlLeave = pl.persistentData.contains('island_level') ? pl.persistentData.getInt('island_level') : 1
+          var szLeave  = pl.persistentData.contains('island_size')  ? pl.persistentData.getInt('island_size')  : CFG.islandSize
+          try { srv.runCommandSilent('is data ' + name + ' ' + lvlLeave + ' ' + szLeave + ' none') } catch(e) {}
         }
         PREV_DIM[name] = dim
       }
@@ -292,7 +297,9 @@ ServerEvents.tick(function(event) {
         // Garantir island_owner pour le HUD (effacé à la sortie de la dim)
         if (!pl.persistentData.contains('island_owner')) {
           pl.persistentData.putString('island_owner', '' + pl.username)
-          try { srv.runCommandSilent('shop syncbal ' + pl.username) } catch(e) {}
+          var lvlEnter = pl.persistentData.contains('island_level') ? pl.persistentData.getInt('island_level') : 1
+          var szEnter  = pl.persistentData.contains('island_size')  ? pl.persistentData.getInt('island_size')  : CFG.islandSize
+          try { srv.runCommandSilent('is data ' + pl.username + ' ' + lvlEnter + ' ' + szEnter + ' ' + pl.username) } catch(e) {}
         }
         var margin = 3
         var px = pl.x, pz = pl.z
@@ -538,7 +545,9 @@ ServerEvents.commandRegistry(function(event) {
             var isSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
             ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + isSz/2, CFG.islandFloorY + 1, iz + isSz/2), ctx.source.server.createCommandSourceStack().withPermission(4))
             p.persistentData.putString('island_owner', '' + p.username)
-            try { p.server.runCommandSilent('shop syncbal ' + p.username) } catch(e) {}
+            var iLvl = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
+            var iSz  = p.persistentData.contains('island_size')  ? p.persistentData.getInt('island_size')  : CFG.islandSize
+            try { p.server.runCommandSilent('is data ' + p.username + ' ' + iLvl + ' ' + iSz + ' ' + p.username) } catch(e) {}
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {
