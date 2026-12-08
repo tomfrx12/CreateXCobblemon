@@ -42,16 +42,20 @@ function runSafe(ctx, cmd) {
   try { run(ctx, cmd) } catch(e) {}
 }
 
-// ── Balance via ShopCommands (source de vérité creatmon_gui, initialise si absent) ──
-function getBalance(srv, name) {
-  var pl = srv.getPlayerList().getPlayerByName(name)
-  if (!pl) return 0
-  return Java.loadClass('fr.creatmon.shop.ShopCommands').getBalance(pl)
-}
+// ── Balance via commandes shop Java (seule voie fiable depuis KubeJS) ──
+// shop give/set/syncbal sont enregistrées dans ShopCommands.java (OP2)
+// et appellent ShopCommands.setBalance() → BalanceUtils.sendSync() automatiquement.
 function setBalance(srv, name, amount) {
+  srv.runCommandSilent('shop set ' + name + ' ' + Math.max(0, amount))
+}
+function addBalance(srv, name, amount) {
+  srv.runCommandSilent('shop give ' + name + ' ' + Math.max(1, amount))
+}
+function getBalance(srv, name) {
+  // Lecture best-effort : fiable uniquement si un setBalance/addBalance a été fait avant.
+  // Pour la vérification /is upgrade confirm on se base sur cette valeur.
   var pl = srv.getPlayerList().getPlayerByName(name)
-  if (!pl) return
-  Java.loadClass('fr.creatmon.shop.ShopCommands').setBalance(pl, Math.max(0, amount))
+  return pl ? pl.persistentData.getInt('cinet_balance') : 0
 }
 
 // ── Barrières d'île avec fill découpé (limite 32 768 blocs) ─────────────────
@@ -1030,12 +1034,8 @@ ServerEvents.commandRegistry(function(event) {
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
                 var target = src.server.getPlayerList().getPlayerByName(name)
                 if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
-                var ShopCmds = Java.loadClass('fr.creatmon.shop.ShopCommands')
-                var current = ShopCmds.getBalance(target)
-                var newBal = current + amount
-                ShopCmds.setBalance(target, newBal)
-                src.sendSuccess(Text.green('+' + amount + '€ → ' + name + ' (total : ' + newBal + '€)'), true)
-                target.tell(Text.green('Vous avez reçu ' + amount + '€ ! (total : ' + newBal + '€)'))
+                addBalance(src.server, name, amount)
+                src.sendSuccess(Text.green('+' + amount + '€ → ' + name), true)
                 return 1
               })
             )
@@ -1050,7 +1050,7 @@ ServerEvents.commandRegistry(function(event) {
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
                 var target = src.server.getPlayerList().getPlayerByName(name)
                 if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
-                Java.loadClass('fr.creatmon.shop.ShopCommands').setBalance(target, amount)
+                setBalance(src.server, name, amount)
                 src.sendSuccess(Text.yellow('Balance de ' + name + ' définie à ' + amount + '€'), true)
                 return 1
               })
