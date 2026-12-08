@@ -51,8 +51,21 @@ export async function ensureBundledJava(
     await writeFile(archive, Buffer.from(await res.arrayBuffer()))
 
     onProgress?.(`Installation de Java ${JAVA_MAJOR}…`)
-    // tar.exe ships with Windows 10+ and extracts .zip as well
-    await execFileAsync('tar', ['-xf', archive, '-C', tmpDir], { windowsHide: true })
+    if (process.platform === 'win32') {
+      // Try tar first (Windows 10 1803+ ships bsdtar); fall back to PowerShell Expand-Archive
+      try {
+        await execFileAsync('tar', ['-xf', archive, '-C', tmpDir], { windowsHide: true })
+      } catch {
+        await execFileAsync(
+          'powershell',
+          ['-NoProfile', '-NonInteractive', '-Command',
+            `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${tmpDir}' -Force`],
+          { windowsHide: true }
+        )
+      }
+    } else {
+      await execFileAsync('tar', ['-xf', archive, '-C', tmpDir])
+    }
     await remove(archive)
 
     // Archive contains a single top-level folder like jdk-21.0.x+y-jre
