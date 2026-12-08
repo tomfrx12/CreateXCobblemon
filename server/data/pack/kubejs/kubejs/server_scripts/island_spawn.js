@@ -42,16 +42,16 @@ function runSafe(ctx, cmd) {
   try { run(ctx, cmd) } catch(e) {}
 }
 
-// ── Balance (cinet_balance dans player persistentData — même source que creatmon_gui/HUD) ──
+// ── Balance via ShopCommands (source de vérité creatmon_gui, initialise si absent) ──
 function getBalance(srv, name) {
   var pl = srv.getPlayerList().getPlayerByName(name)
-  return pl ? pl.persistentData.getInt('cinet_balance') : 0
+  if (!pl) return 0
+  return Java.loadClass('fr.creatmon.shop.ShopCommands').getBalance(pl)
 }
 function setBalance(srv, name, amount) {
   var pl = srv.getPlayerList().getPlayerByName(name)
   if (!pl) return
-  pl.persistentData.putInt('cinet_balance', Math.max(0, amount))
-  try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(pl) } catch(e) {}
+  Java.loadClass('fr.creatmon.shop.ShopCommands').setBalance(pl, Math.max(0, amount))
 }
 
 // ── Barrières d'île avec fill découpé (limite 32 768 blocs) ─────────────────
@@ -1030,10 +1030,10 @@ ServerEvents.commandRegistry(function(event) {
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
                 var target = src.server.getPlayerList().getPlayerByName(name)
                 if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
-                var current = target.persistentData.getInt('cinet_balance')
+                var ShopCmds = Java.loadClass('fr.creatmon.shop.ShopCommands')
+                var current = ShopCmds.getBalance(target)
                 var newBal = current + amount
-                target.persistentData.putInt('cinet_balance', newBal)
-                try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(target) } catch(e) {}
+                ShopCmds.setBalance(target, newBal)
                 src.sendSuccess(Text.green('+' + amount + '€ → ' + name + ' (total : ' + newBal + '€)'), true)
                 target.tell(Text.green('Vous avez reçu ' + amount + '€ ! (total : ' + newBal + '€)'))
                 return 1
@@ -1050,8 +1050,7 @@ ServerEvents.commandRegistry(function(event) {
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
                 var target = src.server.getPlayerList().getPlayerByName(name)
                 if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
-                target.persistentData.putInt('cinet_balance', amount)
-                try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(target) } catch(e) {}
+                Java.loadClass('fr.creatmon.shop.ShopCommands').setBalance(target, amount)
                 src.sendSuccess(Text.yellow('Balance de ' + name + ' définie à ' + amount + '€'), true)
                 return 1
               })
