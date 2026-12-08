@@ -1,3 +1,3 @@
-// Visit the wiki for more info - https://kubejs.com/
-console.info('Hello, World! (Loaded client example script)')
-
+ClientEvents.loggedOut(event => {
+  Java.loadClass('java.lang.System').exit(0)
+})
