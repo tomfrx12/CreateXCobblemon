@@ -200,7 +200,6 @@ var PREV_DIM = {}  // username → dernière dimension connue
 ServerEvents.tick(function(event) {
   if (event.server.tickCount % 20 !== 0) return
   var srv = event.server
-  try { srv.runCommandSilent('advancement revoke @a everything') } catch(e) {}
   var players = srv.getPlayerList().getPlayers()
   for (var i = 0; i < players.size(); i++) {
     var pl = players.get(i)
@@ -218,6 +217,10 @@ ServerEvents.tick(function(event) {
         if (dim.indexOf('overworld') >= 0 && prev.indexOf('overworld') < 0) {
           // Vient d'entrer dans l'overworld → envoyer la bordure ressource
           sendBorderToPlayer(pl, CFG.resourceX, CFG.resourceZ, CFG.resourceBorderSize)
+        }
+        if (prev.indexOf('islands') >= 0 && dim.indexOf('islands') < 0) {
+          // Vient de quitter une île → effacer island_owner
+          pl.persistentData.remove('island_owner')
         }
         PREV_DIM[name] = dim
       }
@@ -258,16 +261,27 @@ PlayerEvents.loggedIn(function(event) {
   var role = loadRole(p.server, '' + p.username)
   // Les OPs sont toujours admin, même sans /role set explicite
   if (!role) {
-    try { if (p.server.getPlayerList().isOp(p.getGameProfile())) role = 'admin' } catch(e) {}
+    try {
+      if (p.server.getPlayerList().isOp(p.getGameProfile())) {
+        role = 'admin'
+        saveRole(p.server, '' + p.username, 'admin')
+      }
+    } catch(e) {}
   }
-  if (role) { p.persistentData.putString('role', role) }
-  else       { p.persistentData.remove('role') }
+  if (role) {
+    p.persistentData.putString('role', role)
+    try { p.server.runCommandSilent('team leave ' + p.username) } catch(e) {}
+    if (role === 'admin')  try { p.server.runCommandSilent('team join cg_admin '  + p.username) } catch(e) {}
+    if (role === 'helper') try { p.server.runCommandSilent('team join cg_helper ' + p.username) } catch(e) {}
+  } else {
+    p.persistentData.remove('role')
+    try { p.server.runCommandSilent('team leave ' + p.username) } catch(e) {}
+  }
   applyProtections(p.server, '' + p.username)
   // S'assurer que le joueur voit une bordure infinie à la connexion (il arrive au spawn)
   resetBorderForPlayer(p)
   PREV_DIM['' + p.username] = CFG.spawnDim
   try { p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch)) } catch(e) { console.error('[loggedIn tp spawn] ' + e) }
-  try { p.server.runCommandSilent('advancement revoke ' + p.username + ' everything') } catch(e) {}
   // Donner les items de départ au premier login
   if (!p.persistentData.contains('starterItemsGiven')) {
     p.persistentData.putByte('starterItemsGiven', 1)
@@ -462,6 +476,7 @@ ServerEvents.commandRegistry(function(event) {
         if (!isNaN(ix) && !isNaN(iz)) {
           try {
             ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2), ctx.source.server.createCommandSourceStack().withPermission(4))
+            p.persistentData.putString('island_owner', '' + p.username)
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {
