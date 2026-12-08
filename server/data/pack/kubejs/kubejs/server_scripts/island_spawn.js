@@ -639,39 +639,6 @@ ServerEvents.commandRegistry(function(event) {
         return 1
       }))
       .then(C.literal('upgrade')
-        .executes(function(ctx) {
-          var p = ctx.source.player
-          if (!p) return 0
-          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
-          if (!str || str.split(':').length !== 2) { p.tell(Text.red("Vous n'avez pas d'île.")); return 1 }
-          var curLevel = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
-          var levels = CFG.islandLevels
-          if (curLevel >= levels.length) { p.tell(Text.gold('Votre île est déjà au niveau maximum (' + curLevel + ').')) ; return 1 }
-          var nextLvl = levels[curLevel]
-          var coins = loadCoins(p.server, '' + p.username)
-          var Component  = Java.loadClass('net.minecraft.network.chat.Component')
-          var Style      = Java.loadClass('net.minecraft.network.chat.Style')
-          var ClickEvent = Java.loadClass('net.minecraft.network.chat.ClickEvent')
-          var ChatFmt    = Java.loadClass('net.minecraft.ChatFormatting')
-          p.tell(Component.literal('── Amélioration de l\'île ──').setStyle(Style.EMPTY.applyFormat(ChatFmt.GOLD).applyFormat(ChatFmt.BOLD)))
-          p.tell(Component.literal('Niveau actuel : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
-            .append(Component.literal('' + curLevel).setStyle(Style.EMPTY.applyFormat(ChatFmt.YELLOW))))
-          p.tell(Component.literal('Prochain niveau : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
-            .append(Component.literal((curLevel + 1) + ' (' + nextLvl.size + 'x' + nextLvl.size + ')').setStyle(Style.EMPTY.applyFormat(ChatFmt.GREEN))))
-          p.tell(Component.literal('Prix : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
-            .append(Component.literal(nextLvl.price + ' coins').setStyle(Style.EMPTY.applyFormat(nextLvl.price > coins ? ChatFmt.RED : ChatFmt.GREEN))))
-          p.tell(Component.literal('Vos coins : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
-            .append(Component.literal('' + coins).setStyle(Style.EMPTY.applyFormat(ChatFmt.AQUA))))
-          if (nextLvl.price <= coins) {
-            p.tell(
-              Component.literal('[Confirmer l\'amélioration]').setStyle(
-                Style.EMPTY.applyFormat(ChatFmt.GREEN).applyFormat(ChatFmt.BOLD)
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, '/is upgrade confirm'))
-              )
-            )
-          }
-          return 1
-        })
         .then(C.literal('confirm').executes(function(ctx) {
           var p = ctx.source.player
           if (!p) return 0
