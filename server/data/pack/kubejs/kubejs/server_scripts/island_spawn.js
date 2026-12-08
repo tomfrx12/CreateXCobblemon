@@ -42,6 +42,33 @@ function runSafe(ctx, cmd) {
   try { run(ctx, cmd) } catch(e) {}
 }
 
+// ── Coins (stockage dans overworld persistentData) ───────────────────────────
+function saveCoins(srv, name, amount) {
+  srv.overworld().persistentData.putInt('coins_' + name, Math.max(0, amount))
+}
+function loadCoins(srv, name) {
+  var data = srv.overworld().persistentData
+  return data.contains('coins_' + name) ? data.getInt('coins_' + name) : 0
+}
+
+// ── Barrières d'île avec fill découpé (limite 32 768 blocs) ─────────────────
+function fillIslandWall(d, s, dim, x1, z1, x2, z2, bBot, bTop, block) {
+  var footprint = (Math.abs(x2 - x1) + 1) * (Math.abs(z2 - z1) + 1)
+  var chunkH = Math.max(1, Math.floor(32768 / footprint))
+  for (var yy = bBot; yy <= bTop; yy += chunkH) {
+    var yt = Math.min(yy + chunkH - 1, bTop)
+    try { d.execute('execute in ' + dim + ' run fill ' + x1 + ' ' + yy + ' ' + z1 + ' ' + x2 + ' ' + yt + ' ' + z2 + ' ' + block, s) } catch(e) {}
+  }
+}
+
+function placeIslandBarriers(d, s, dim, ix, iz, sz, bBot, bTop, block) {
+  fillIslandWall(d, s, dim, ix-1,   iz-1,   ix+sz, iz-1,   bBot, bTop, block) // N
+  fillIslandWall(d, s, dim, ix-1,   iz+sz,  ix+sz, iz+sz,  bBot, bTop, block) // S
+  fillIslandWall(d, s, dim, ix-1,   iz,     ix-1,  iz+sz-1, bBot, bTop, block) // W
+  fillIslandWall(d, s, dim, ix+sz,  iz,     ix+sz, iz+sz-1, bBot, bTop, block) // E
+  try { d.execute('execute in ' + dim + ' run fill ' + (ix-1) + ' ' + bTop + ' ' + (iz-1) + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz) + ' ' + block, s) } catch(e) {} // top
+}
+
 // ── Jobs différés (fill après chargement des chunks) ─────────────────────────
 // scheduleInTicks n'existe pas en KubeJS Rhino → on compte les ticks manuellement
 
@@ -95,14 +122,34 @@ ServerEvents.tick(function(event) {
         try { d.execute('fill ' + (ix-1) + ' ' + bTop + ' ' + (iz-1) + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier top] ' + e) }
         try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
-        if (pl) { srv.runCommandSilent('gamemode survival ' + job.name); pl.tell(Text.green('Île créée !')) }
+        if (pl) {
+          pl.persistentData.putInt('island_level', 1)
+          pl.persistentData.putInt('island_size', sz)
+          srv.runCommandSilent('gamemode survival ' + job.name)
+          pl.tell(Text.green('Île créée !'))
+        }
       } else if (job.type === 'worldborder') {
         // worldborder per-island supprimée — une worldborder globale (max) est utilisée pour toute la dim
         // le check de position par tick empêche les joueurs de quitter leur île
       } else if (job.type === 'respawn') {
-        var sz = CFG.islandSize
+        var sz = job.sz || CFG.islandSize
         try { srv.runCommandSilent(tp(job.name, job.dim, job.ix + sz/2, job.y + 1, job.iz + sz/2)) } catch(e) { console.error('[island respawn tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + job.dim + ' run forceload remove ' + job.ix + ' ' + job.iz) } catch(e) {}
+      } else if (job.type === 'upgrade') {
+        var oldIx = job.oldIx, oldIz = job.oldIz, oldSz = job.oldSz
+        var newIx = job.newIx, newIz = job.newIz, newSz = job.newSz
+        var bBot = CFG.barrierBottomY, bTop = CFG.barrierTopY
+        var udim = job.dim
+        placeIslandBarriers(d, s, udim, oldIx, oldIz, oldSz, bBot, bTop, 'minecraft:air')
+        placeIslandBarriers(d, s, udim, newIx, newIz, newSz, bBot, bTop, 'minecraft:barrier')
+        try { srv.runCommandSilent('execute in ' + udim + ' run forceload remove ' + oldIx + ' ' + oldIz) } catch(e2) {}
+        var upl = srv.getPlayerList().getPlayerByName(job.name)
+        if (upl) {
+          upl.persistentData.putString('island', newIx + ':' + newIz)
+          upl.persistentData.putInt('island_level', job.newLevel)
+          upl.persistentData.putInt('island_size', newSz)
+          upl.tell(Text.green('✦ Île améliorée au niveau ' + job.newLevel + ' (' + newSz + 'x' + newSz + ') !'))
+        }
       } else if (job.type === 'resourceborder') {
         try { applyResourceBorder(srv, job.rx, job.rz) } catch(e) { console.error('[resourceborder] ' + e) }
       } else if (job.type === 'resourceland') {
@@ -135,7 +182,7 @@ ServerEvents.tick(function(event) {
       } else if (job.type === 'delete') {
         // Découpage en tranches de Y (limite 32768 blocs par fill).
         // Zone étendue de 1 de chaque côté pour inclure les murs barrier.
-        var dsz = CFG.islandSize
+        var dsz = job.sz || CFG.islandSize
         // Les murs barrier sont à ix-1 et ix+dsz → la zone à effacer va de ix-1 à ix+dsz
         var footprint = (dsz + 2) * (dsz + 2)
         var chunkH = Math.max(1, Math.floor(32768 / footprint))
@@ -233,7 +280,7 @@ ServerEvents.tick(function(event) {
         if (parts.length !== 2) continue
         var ix = parseInt(parts[0]), iz = parseInt(parts[1])
         if (isNaN(ix) || isNaN(iz)) continue
-        var sz = CFG.islandSize
+        var sz = pl.persistentData.contains('island_size') ? pl.persistentData.getInt('island_size') : CFG.islandSize
         var margin = 3
         var px = pl.x, pz = pl.z
         if (px < ix - margin || px > ix + sz + margin || pz < iz - margin || pz > iz + sz + margin) {
@@ -475,7 +522,8 @@ ServerEvents.commandRegistry(function(event) {
         var iz = parts.length === 2 ? parseInt(parts[1]) : NaN
         if (!isNaN(ix) && !isNaN(iz)) {
           try {
-            ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + CFG.islandSize/2, CFG.islandFloorY + 1, iz + CFG.islandSize/2), ctx.source.server.createCommandSourceStack().withPermission(4))
+            var isSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
+            ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + isSz/2, CFG.islandFloorY + 1, iz + isSz/2), ctx.source.server.createCommandSourceStack().withPermission(4))
             p.persistentData.putString('island_owner', '' + p.username)
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
@@ -528,12 +576,15 @@ ServerEvents.commandRegistry(function(event) {
           try {
             var dim = CFG.islandDim
             var slotToDel = p.persistentData.contains('islandSlot') ? p.persistentData.getInt('islandSlot') : -1
+            var currentSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
             // Ramener au spawn d'abord, puis forceload les chunks depuis le serveur
             p.server.runCommandSilent(tp(p.username, CFG.spawnDim, CFG.spawnX, CFG.spawnY, CFG.spawnZ, CFG.spawnYaw, CFG.spawnPitch))
             p.persistentData.remove('island')
             p.persistentData.remove('islandSlot')
+            p.persistentData.remove('island_level')
+            p.persistentData.remove('island_size')
             try { p.server.runCommandSilent('execute in ' + dim + ' run forceload add ' + ix + ' ' + iz) } catch(e2) {}
-            PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40, slot: slotToDel })
+            PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40, slot: slotToDel, sz: currentSz })
             p.tell(Text.yellow('Suppression de l\'île en cours...'))
           } catch(e) {
             console.error('[/is delete confirm] ' + e)
@@ -587,6 +638,100 @@ ServerEvents.commandRegistry(function(event) {
         }
         return 1
       }))
+      .then(C.literal('upgrade')
+        .executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+          if (!str || str.split(':').length !== 2) { p.tell(Text.red("Vous n'avez pas d'île.")); return 1 }
+          var curLevel = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
+          var levels = CFG.islandLevels
+          if (curLevel >= levels.length) { p.tell(Text.gold('Votre île est déjà au niveau maximum (' + curLevel + ').')) ; return 1 }
+          var nextLvl = levels[curLevel]
+          var coins = loadCoins(p.server, '' + p.username)
+          var Component  = Java.loadClass('net.minecraft.network.chat.Component')
+          var Style      = Java.loadClass('net.minecraft.network.chat.Style')
+          var ClickEvent = Java.loadClass('net.minecraft.network.chat.ClickEvent')
+          var ChatFmt    = Java.loadClass('net.minecraft.ChatFormatting')
+          p.tell(Component.literal('── Amélioration de l\'île ──').setStyle(Style.EMPTY.applyFormat(ChatFmt.GOLD).applyFormat(ChatFmt.BOLD)))
+          p.tell(Component.literal('Niveau actuel : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
+            .append(Component.literal('' + curLevel).setStyle(Style.EMPTY.applyFormat(ChatFmt.YELLOW))))
+          p.tell(Component.literal('Prochain niveau : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
+            .append(Component.literal((curLevel + 1) + ' (' + nextLvl.size + 'x' + nextLvl.size + ')').setStyle(Style.EMPTY.applyFormat(ChatFmt.GREEN))))
+          p.tell(Component.literal('Prix : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
+            .append(Component.literal(nextLvl.price + ' coins').setStyle(Style.EMPTY.applyFormat(nextLvl.price > coins ? ChatFmt.RED : ChatFmt.GREEN))))
+          p.tell(Component.literal('Vos coins : ').setStyle(Style.EMPTY.applyFormat(ChatFmt.GRAY))
+            .append(Component.literal('' + coins).setStyle(Style.EMPTY.applyFormat(ChatFmt.AQUA))))
+          if (nextLvl.price <= coins) {
+            p.tell(
+              Component.literal('[Confirmer l\'amélioration]').setStyle(
+                Style.EMPTY.applyFormat(ChatFmt.GREEN).applyFormat(ChatFmt.BOLD)
+                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, '/is upgrade confirm'))
+              )
+            )
+          }
+          return 1
+        })
+        .then(C.literal('confirm').executes(function(ctx) {
+          var p = ctx.source.player
+          if (!p) return 0
+          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+          var parts = str ? str.split(':') : []
+          var oldIx = parts.length === 2 ? parseInt(parts[0]) : NaN
+          var oldIz = parts.length === 2 ? parseInt(parts[1]) : NaN
+          if (isNaN(oldIx) || isNaN(oldIz)) { p.tell(Text.red("Vous n'avez pas d'île.")); return 1 }
+          var curLevel = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
+          var oldSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
+          var levels = CFG.islandLevels
+          if (curLevel >= levels.length) { p.tell(Text.gold('Niveau maximum atteint.')); return 1 }
+          var nextLvl = levels[curLevel]
+          var coins = loadCoins(p.server, '' + p.username)
+          if (coins < nextLvl.price) {
+            p.tell(Text.red('Pas assez de coins (' + coins + '/' + nextLvl.price + ').'))
+            return 1
+          }
+          saveCoins(p.server, '' + p.username, coins - nextLvl.price)
+          var newSz = nextLvl.size
+          var newIx = oldIx + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
+          var newIz = oldIz + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
+          try { p.server.runCommandSilent('execute in ' + CFG.islandDim + ' run forceload add ' + newIx + ' ' + newIz) } catch(e2) {}
+          PENDING.push({
+            type: 'upgrade', name: '' + p.username, dim: CFG.islandDim,
+            oldIx: oldIx, oldIz: oldIz, oldSz: oldSz,
+            newIx: newIx, newIz: newIz, newSz: newSz,
+            newLevel: curLevel + 1, ticks: 40
+          })
+          p.tell(Text.yellow('Amélioration en cours... (' + newSz + 'x' + newSz + ')'))
+          return 1
+        }))
+        .then(C.literal('execute')
+          .requires(function(src) { return src.hasPermission(4) })
+          .executes(function(ctx) {
+            var p = ctx.source.player
+            if (!p) return 0
+            var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
+            var parts = str ? str.split(':') : []
+            var oldIx = parts.length === 2 ? parseInt(parts[0]) : NaN
+            var oldIz = parts.length === 2 ? parseInt(parts[1]) : NaN
+            if (isNaN(oldIx) || isNaN(oldIz)) return 1
+            var curLevel = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
+            var oldSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
+            var levels = CFG.islandLevels
+            if (curLevel >= levels.length) return 1
+            var nextLvl = levels[curLevel]
+            var newSz = nextLvl.size
+            var newIx = oldIx + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
+            var newIz = oldIz + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
+            try { p.server.runCommandSilent('execute in ' + CFG.islandDim + ' run forceload add ' + newIx + ' ' + newIz) } catch(e2) {}
+            PENDING.push({
+              type: 'upgrade', name: '' + p.username, dim: CFG.islandDim,
+              oldIx: oldIx, oldIz: oldIz, oldSz: oldSz,
+              newIx: newIx, newIz: newIz, newSz: newSz,
+              newLevel: curLevel + 1, ticks: 40
+            })
+            return 1
+          }))
+      )
       .then(C.literal('reset')
         .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
         .executes(function(ctx) {
@@ -840,8 +985,11 @@ ServerEvents.commandRegistry(function(event) {
                 }
 
                 var targetSlot = target.persistentData.contains('islandSlot') ? target.persistentData.getInt('islandSlot') : -1
+                var targetSz = target.persistentData.contains('island_size') ? target.persistentData.getInt('island_size') : CFG.islandSize
                 target.persistentData.remove('island')
                 target.persistentData.remove('islandSlot')
+                target.persistentData.remove('island_level')
+                target.persistentData.remove('island_size')
                 target.tell(Text.red('Votre île a été supprimée par un administrateur.'))
 
                 // Forceload pour que le fill puisse s'exécuter dans 2 secondes
@@ -857,6 +1005,7 @@ ServerEvents.commandRegistry(function(event) {
                   y:         CFG.islandFloorY,
                   ticks:     40,
                   slot:      targetSlot,
+                  sz:        targetSz,
                   executeIn: CFG.islandDim,
                   adminName: adminName
                 })
@@ -885,4 +1034,62 @@ BlockEvents.placed(function(event) {
       if (event.player) event.player.tell(Text.red('Zone protégée.'))
     }
   }
+})
+
+// ── Commande /coins ───────────────────────────────────────────────────────────
+
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  var StringArgumentType = Java.loadClass('com.mojang.brigadier.arguments.StringArgumentType')
+  var IntegerArgumentType = Java.loadClass('com.mojang.brigadier.arguments.IntegerArgumentType')
+
+  event.register(
+    C.literal('coins')
+      .executes(function(ctx) {
+        var p = ctx.source.player
+        if (!p) return 0
+        var coins = loadCoins(p.server, '' + p.username)
+        p.tell(Text.aqua('Vos coins : ' + coins))
+        return 1
+      })
+  )
+
+  // /admin coins give|set — fusionné avec le /admin existant
+  event.register(
+    C.literal('admin')
+      .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
+      .then(C.literal('coins')
+        .then(C.literal('give')
+          .then(C.argument('joueur', StringArgumentType.word())
+            .then(C.argument('montant', IntegerArgumentType.integer(1))
+              .executes(function(ctx) {
+                var src = ctx.source
+                var name = StringArgumentType.getString(ctx, 'joueur')
+                var amount = IntegerArgumentType.getInteger(ctx, 'montant')
+                var current = loadCoins(src.server, name)
+                saveCoins(src.server, name, current + amount)
+                src.sendSuccess(Text.green('+' + amount + ' coins → ' + name + ' (total : ' + (current + amount) + ')'), true)
+                var target = src.server.getPlayerList().getPlayerByName(name)
+                if (target) target.tell(Text.green('Vous avez reçu ' + amount + ' coins ! (total : ' + (current + amount) + ')'))
+                return 1
+              })
+            )
+          )
+        )
+        .then(C.literal('set')
+          .then(C.argument('joueur', StringArgumentType.word())
+            .then(C.argument('montant', IntegerArgumentType.integer(0))
+              .executes(function(ctx) {
+                var src = ctx.source
+                var name = StringArgumentType.getString(ctx, 'joueur')
+                var amount = IntegerArgumentType.getInteger(ctx, 'montant')
+                saveCoins(src.server, name, amount)
+                src.sendSuccess(Text.yellow('Coins de ' + name + ' définis à ' + amount), true)
+                return 1
+              })
+            )
+          )
+        )
+      )
+  )
 })

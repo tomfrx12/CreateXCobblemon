@@ -2,85 +2,14 @@
   "upgrades": [
     {
       "id": "size",
-      "name": "Taille de l\u0027île",
+      "name": "Taille de l'île",
       "icon": "minecraft:grass_block",
-      "maxLevel": 5,
+      "maxLevel": 4,
       "costs": [
+        1000,
         5000,
-        10000,
-        20000,
-        40000,
-        80000
-      ]
-    },
-    {
-      "id": "members",
-      "name": "Slots membres",
-      "icon": "minecraft:player_head",
-      "maxLevel": 5,
-      "costs": [
-        3000,
-        6000,
-        12000,
         25000,
-        50000
-      ]
-    },
-    {
-      "id": "gen",
-      "name": "Générateur",
-      "icon": "minecraft:furnace",
-      "maxLevel": 10,
-      "costs": [
-        2000,
-        4000,
-        8000,
-        15000,
-        25000,
-        40000,
-        60000,
-        80000,
-        100000,
-        150000
-      ]
-    },
-    {
-      "id": "chests",
-      "name": "Capacité coffres",
-      "icon": "minecraft:chest",
-      "maxLevel": 5,
-      "costs": [
-        1500,
-        3000,
-        6000,
-        12000,
-        25000
-      ]
-    },
-    {
-      "id": "speed",
-      "name": "Vitesse croissance",
-      "icon": "minecraft:bone_meal",
-      "maxLevel": 5,
-      "costs": [
-        2500,
-        5000,
-        10000,
-        20000,
-        40000
-      ]
-    },
-    {
-      "id": "mobs",
-      "name": "Limite de mobs",
-      "icon": "minecraft:creeper_spawn_egg",
-      "maxLevel": 5,
-      "costs": [
-        2000,
-        4000,
-        8000,
-        16000,
-        32000
+        100000
       ]
     }
   ]

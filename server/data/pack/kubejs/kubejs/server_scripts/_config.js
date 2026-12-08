@@ -26,11 +26,20 @@ var CFG = {
   resourceRandomRange: 500000,  // les coords aléatoires sont tirées dans [-range, +range]
 
   // ── Îles ─────────────────────────────────────────────
-  islandSize:    16,    // taille de la plateforme (blocs)
+  islandSize:    16,    // taille initiale de la plateforme (niveau 1)
   islandFloorY:  64,    // hauteur du sol de l'île
   islandSpacing: 5000,  // distance entre chaque île (pas de la spirale)
   islandStartX:  0,     // centre de la spirale (X de la première île)
   islandStartZ:  0,     // centre de la spirale (Z de la première île)
+
+  // ── Niveaux d'île (size = côté en blocs, price = coins) ───────────────
+  islandLevels: [
+    { size:  16, price:      0 },  // niveau 1 — par défaut
+    { size:  32, price:   1000 },  // niveau 2
+    { size:  64, price:   5000 },  // niveau 3
+    { size: 128, price:  25000 },  // niveau 4
+    { size: 256, price: 100000 },  // niveau 5
+  ],
 
   // ── Bordures barrier des îles ─────────────────────────
   // La dimension void va de y=0 à y=255 (min_y=0, height=256)
