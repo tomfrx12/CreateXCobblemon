@@ -42,13 +42,16 @@ function runSafe(ctx, cmd) {
   try { run(ctx, cmd) } catch(e) {}
 }
 
-// ── Coins (stockage dans overworld persistentData) ───────────────────────────
-function saveCoins(srv, name, amount) {
-  srv.overworld().persistentData.putInt('coins_' + name, Math.max(0, amount))
+// ── Balance (cinet_balance dans player persistentData — même source que creatmon_gui/HUD) ──
+function getBalance(srv, name) {
+  var pl = srv.getPlayerList().getPlayerByName(name)
+  return pl ? pl.persistentData.getInt('cinet_balance') : 0
 }
-function loadCoins(srv, name) {
-  var data = srv.overworld().persistentData
-  return data.contains('coins_' + name) ? data.getInt('coins_' + name) : 0
+function setBalance(srv, name, amount) {
+  var pl = srv.getPlayerList().getPlayerByName(name)
+  if (!pl) return
+  pl.persistentData.putInt('cinet_balance', Math.max(0, amount))
+  try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(pl) } catch(e) {}
 }
 
 // ── Barrières d'île avec fill découpé (limite 32 768 blocs) ─────────────────
@@ -281,6 +284,10 @@ ServerEvents.tick(function(event) {
         var ix = parseInt(parts[0]), iz = parseInt(parts[1])
         if (isNaN(ix) || isNaN(iz)) continue
         var sz = pl.persistentData.contains('island_size') ? pl.persistentData.getInt('island_size') : CFG.islandSize
+        // Garantir island_owner pour le HUD (effacé à la sortie de la dim)
+        if (!pl.persistentData.contains('island_owner')) {
+          pl.persistentData.putString('island_owner', '' + pl.username)
+        }
         var margin = 3
         var px = pl.x, pz = pl.z
         if (px < ix - margin || px > ix + sz + margin || pz < iz - margin || pz > iz + sz + margin) {
@@ -652,12 +659,12 @@ ServerEvents.commandRegistry(function(event) {
           var levels = CFG.islandLevels
           if (curLevel >= levels.length) { p.tell(Text.gold('Niveau maximum atteint.')); return 1 }
           var nextLvl = levels[curLevel]
-          var coins = loadCoins(p.server, '' + p.username)
+          var coins = getBalance(p.server, '' + p.username)
           if (coins < nextLvl.price) {
-            p.tell(Text.red('Pas assez de coins (' + coins + '/' + nextLvl.price + ').'))
+            p.tell(Text.red('Pas assez d\'€ (' + coins + '€/' + nextLvl.price + '€).'))
             return 1
           }
-          saveCoins(p.server, '' + p.username, coins - nextLvl.price)
+          setBalance(p.server, '' + p.username, coins - nextLvl.price)
           var newSz = nextLvl.size
           var newIx = oldIx + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
           var newIz = oldIz + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
@@ -1003,7 +1010,7 @@ BlockEvents.placed(function(event) {
   }
 })
 
-// ── Commande /coins ───────────────────────────────────────────────────────────
+// ── Commande /admin money give|set ───────────────────────────────────────────
 
 ServerEvents.commandRegistry(function(event) {
   var C = event.commands
@@ -1011,21 +1018,9 @@ ServerEvents.commandRegistry(function(event) {
   var IntegerArgumentType = Java.loadClass('com.mojang.brigadier.arguments.IntegerArgumentType')
 
   event.register(
-    C.literal('coins')
-      .executes(function(ctx) {
-        var p = ctx.source.player
-        if (!p) return 0
-        var coins = loadCoins(p.server, '' + p.username)
-        p.tell(Text.aqua('Vos coins : ' + coins))
-        return 1
-      })
-  )
-
-  // /admin coins give|set — fusionné avec le /admin existant
-  event.register(
     C.literal('admin')
       .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
-      .then(C.literal('coins')
+      .then(C.literal('money')
         .then(C.literal('give')
           .then(C.argument('joueur', StringArgumentType.word())
             .then(C.argument('montant', IntegerArgumentType.integer(1))
@@ -1033,11 +1028,14 @@ ServerEvents.commandRegistry(function(event) {
                 var src = ctx.source
                 var name = StringArgumentType.getString(ctx, 'joueur')
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
-                var current = loadCoins(src.server, name)
-                saveCoins(src.server, name, current + amount)
-                src.sendSuccess(Text.green('+' + amount + ' coins → ' + name + ' (total : ' + (current + amount) + ')'), true)
                 var target = src.server.getPlayerList().getPlayerByName(name)
-                if (target) target.tell(Text.green('Vous avez reçu ' + amount + ' coins ! (total : ' + (current + amount) + ')'))
+                if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
+                var current = target.persistentData.getInt('cinet_balance')
+                var newBal = current + amount
+                target.persistentData.putInt('cinet_balance', newBal)
+                try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(target) } catch(e) {}
+                src.sendSuccess(Text.green('+' + amount + '€ → ' + name + ' (total : ' + newBal + '€)'), true)
+                target.tell(Text.green('Vous avez reçu ' + amount + '€ ! (total : ' + newBal + '€)'))
                 return 1
               })
             )
@@ -1050,8 +1048,11 @@ ServerEvents.commandRegistry(function(event) {
                 var src = ctx.source
                 var name = StringArgumentType.getString(ctx, 'joueur')
                 var amount = IntegerArgumentType.getInteger(ctx, 'montant')
-                saveCoins(src.server, name, amount)
-                src.sendSuccess(Text.yellow('Coins de ' + name + ' définis à ' + amount), true)
+                var target = src.server.getPlayerList().getPlayerByName(name)
+                if (!target) { src.sendFailure(Text.red('Joueur introuvable ou hors ligne : ' + name)); return 0 }
+                target.persistentData.putInt('cinet_balance', amount)
+                try { Java.loadClass('fr.creatmon.shop.network.BalanceUtils').sendSync(target) } catch(e) {}
+                src.sendSuccess(Text.yellow('Balance de ' + name + ' définie à ' + amount + '€'), true)
                 return 1
               })
             )
