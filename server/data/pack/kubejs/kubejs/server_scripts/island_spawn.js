@@ -273,8 +273,9 @@ ServerEvents.tick(function(event) {
           sendBorderToPlayer(pl, CFG.resourceX, CFG.resourceZ, CFG.resourceBorderSize)
         }
         if (prev.indexOf('islands') >= 0 && dim.indexOf('islands') < 0) {
-          // Vient de quitter une île → effacer island_owner
+          // Vient de quitter une île → effacer island_owner et syncer le HUD
           pl.persistentData.remove('island_owner')
+          try { srv.runCommandSilent('shop syncbal ' + name) } catch(e) {}
         }
         PREV_DIM[name] = dim
       }
@@ -291,6 +292,7 @@ ServerEvents.tick(function(event) {
         // Garantir island_owner pour le HUD (effacé à la sortie de la dim)
         if (!pl.persistentData.contains('island_owner')) {
           pl.persistentData.putString('island_owner', '' + pl.username)
+          try { srv.runCommandSilent('shop syncbal ' + pl.username) } catch(e) {}
         }
         var margin = 3
         var px = pl.x, pz = pl.z
@@ -536,6 +538,7 @@ ServerEvents.commandRegistry(function(event) {
             var isSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
             ctx.source.server.getCommands().getDispatcher().execute(tp(p.username, CFG.islandDim, ix + isSz/2, CFG.islandFloorY + 1, iz + isSz/2), ctx.source.server.createCommandSourceStack().withPermission(4))
             p.persistentData.putString('island_owner', '' + p.username)
+            try { p.server.runCommandSilent('shop syncbal ' + p.username) } catch(e) {}
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {
