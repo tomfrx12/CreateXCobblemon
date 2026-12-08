@@ -183,11 +183,6 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         v = v.replace(/\$\{version_name\}/g, NEOFORGE_VERSION)
         args[i] = v
       }
-      // --quickPlayMultiplayer est l'arg MC 1.20+ pour la connexion directe
-      // On le pousse en fin de game args (après le main class separator)
-      if (!args.includes('--quickPlayMultiplayer')) {
-        args.push('--quickPlayMultiplayer', `${SERVER_HOST}:${SERVER_PORT}`)
-      }
       appendFile(logFile, `[ARGS] ${redact(args.join(' '))}\n`).catch(() => {})
     })
 
