@@ -612,7 +612,7 @@ ServerEvents.commandRegistry(function(event) {
           )
           return 1
         })
-        .then(C.literal('confirm').executes(function(ctx) {
+        .then(C.literal('confirm').requires(function(src) { return !!src.player }).executes(function(ctx) {
           var p = ctx.source.player
           if (!p) return 0
           var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
@@ -645,7 +645,7 @@ ServerEvents.commandRegistry(function(event) {
           }
           return 1
         }))
-        .then(C.literal('cancel').executes(function(ctx) {
+        .then(C.literal('cancel').requires(function(src) { return !!src.player }).executes(function(ctx) {
           var p = ctx.source.player
           if (!p) return 0
           p.tell(Text.gray('Suppression annulée.'))
@@ -1078,7 +1078,7 @@ ServerEvents.commandRegistry(function(event) {
 
   event.register(C.literal('is')
     .then(C.literal('setmember')
-      .requires(function(src) { return src.hasPermission(2) })
+      .requires(function(src) { return src.hasPermission(4) })
       .then(C.argument('target', StringArgumentType.word())
         .then(C.argument('owner', StringArgumentType.word())
           .executes(function(ctx) {
@@ -1089,7 +1089,7 @@ ServerEvents.commandRegistry(function(event) {
             return 1
           }))))
     .then(C.literal('clearmember')
-      .requires(function(src) { return src.hasPermission(2) })
+      .requires(function(src) { return src.hasPermission(4) })
       .then(C.argument('target', StringArgumentType.word())
         .executes(function(ctx) {
           var targetName = StringArgumentType.getString(ctx, 'target')
