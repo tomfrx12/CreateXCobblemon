@@ -46,10 +46,10 @@ function runSafe(ctx, cmd) {
 // shop give/set/syncbal sont enregistrées dans ShopCommands.java (OP2)
 // et appellent ShopCommands.setBalance() → BalanceUtils.sendSync() automatiquement.
 function setBalance(srv, name, amount) {
-  srv.runCommandSilent('shop set ' + name + ' ' + Math.max(0, amount))
+  srv.runCommandSilent('balance set ' + name + ' ' + Math.max(0, amount))
 }
 function addBalance(srv, name, amount) {
-  srv.runCommandSilent('shop give ' + name + ' ' + Math.max(1, amount))
+  srv.runCommandSilent('balance give ' + name + ' ' + Math.max(1, amount))
 }
 function getBalance(srv, name) {
   // Lecture best-effort : fiable uniquement si un setBalance/addBalance a été fait avant.
@@ -662,38 +662,6 @@ ServerEvents.commandRegistry(function(event) {
         return 1
       }))
       .then(C.literal('upgrade')
-        .then(C.literal('confirm').executes(function(ctx) {
-          var p = ctx.source.player
-          if (!p) return 0
-          var str = p.persistentData.contains('island') ? p.persistentData.getString('island') : ''
-          var parts = str ? str.split(':') : []
-          var oldIx = parts.length === 2 ? parseInt(parts[0]) : NaN
-          var oldIz = parts.length === 2 ? parseInt(parts[1]) : NaN
-          if (isNaN(oldIx) || isNaN(oldIz)) { p.tell(Text.red("Vous n'avez pas d'île.")); return 1 }
-          var curLevel = p.persistentData.contains('island_level') ? p.persistentData.getInt('island_level') : 1
-          var oldSz = p.persistentData.contains('island_size') ? p.persistentData.getInt('island_size') : CFG.islandSize
-          var levels = CFG.islandLevels
-          if (curLevel >= levels.length) { p.tell(Text.gold('Niveau maximum atteint.')); return 1 }
-          var nextLvl = levels[curLevel]
-          var coins = getBalance(p.server, '' + p.username)
-          if (coins < nextLvl.price) {
-            p.tell(Text.red('Pas assez d\'€ (' + coins + '€/' + nextLvl.price + '€).'))
-            return 1
-          }
-          setBalance(p.server, '' + p.username, coins - nextLvl.price)
-          var newSz = nextLvl.size
-          var newIx = oldIx + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
-          var newIz = oldIz + Math.floor(oldSz / 2) - Math.floor(newSz / 2)
-          try { p.server.runCommandSilent('execute in ' + CFG.islandDim + ' run forceload add ' + newIx + ' ' + newIz) } catch(e2) {}
-          PENDING.push({
-            type: 'upgrade', name: '' + p.username, dim: CFG.islandDim,
-            oldIx: oldIx, oldIz: oldIz, oldSz: oldSz,
-            newIx: newIx, newIz: newIz, newSz: newSz,
-            newLevel: curLevel + 1, ticks: 40
-          })
-          p.tell(Text.yellow('Amélioration en cours... (' + newSz + 'x' + newSz + ')'))
-          return 1
-        }))
         .then(C.literal('execute')
           .requires(function(src) { return src.hasPermission(4) })
           .executes(function(ctx) {
@@ -865,7 +833,7 @@ ServerEvents.commandRegistry(function(event) {
   var C = event.commands
   event.register(
     C.literal('pc')
-      .requires(function(src) { return src.hasPermission(4) || (src.player && isAdmin(src.player)) })
+      .requires(function(src) { return src.hasPermission(4) })
   )
 })
 

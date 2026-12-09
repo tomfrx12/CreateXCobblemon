@@ -17,12 +17,14 @@
 | `/chasse` | Ouvre la chasse |
 | `/is menu` | Ouvre le menu île |
 | `/is up` / `/is upgrade` | Ouvre les améliorations île |
-| `/is perms` / `/is permissions` | Ouvre les permissions île |
-| `/is joueurs` | Liste les joueurs de l'île |
+| `/is perms` / `/is permissions` | Ouvre les permissions île (PAR RÔLE / PAR JOUEUR) |
+| `/is invite <joueur>` | Invite un joueur sur son île (rôle Membre) |
+| `/is kick <joueur>` | Expulse un membre de son île |
+| `/is role <joueur> <role>` | Change le rôle d'un membre (visiteur \| membre \| contributeur \| co_fondateur) |
 | `/warps` | Ouvre la liste des warps |
 | `/setwarp` | Crée un warp |
 | `/delwarp` | Supprime un warp |
-| `/balance` | Affiche le solde |
+| `/solde` | Affiche son solde |
 
 ---
 
@@ -30,19 +32,15 @@
 
 | Commande | Description |
 |---|---|
-| `/shop balance <joueur>` | Voir le solde d'un joueur |
-| `/shop give <joueur> <montant>` | Donner de l'argent |
-| `/shop set <joueur> <montant>` | Définir un solde |
-| `/shop syncbal <joueur>` | Forcer un sync de balance HUD |
-| `/balance set/add <joueur> <montant>` | Modifier le solde |
+| `/balance give <joueur> <montant>` | Donner de l'argent |
+| `/balance set <joueur> <montant>` | Définir un solde |
 | `/is data <joueur> <level> <size> <owner\|none>` | Écrire les données île et déclencher le sync HUD — appelé automatiquement par KubeJS |
-| `/pass reload` | Recharger la config pass |
 | `/pass xp <joueur> <voie> <montant>` | Donner de l'XP de voie |
-| `/pass reset <joueur> <voie>` | Reset la progression d'une voie |
-| `/menu reload` | Recharger la config menu |
 | `/atelier reload` | Recharger la config atelier |
 | `/chasse reload` | Recharger la config chasse |
-| `/admin reset stats <joueur\|@a>` | Reset les stats — **triple confirmation** |
+| `/admin stats reset <joueur\|@a>` | Reset les stats — **triple confirmation** |
+| `/admin pass reset <joueur\|@a> <voie>` | Reset la progression d'une voie (cobblemon \| create) |
+| `/admin ec reset <joueur\|@a>` | Vider l'ender chest d'un joueur |
 
 ---
 
@@ -74,7 +72,7 @@
 | `/role set <joueur> admin\|helper\|joueur` | Définir le rôle d'un joueur |
 | `/role get <joueur>` | Voir le rôle d'un joueur |
 | `/resource reset` | Lance le compte à rebours et réinitialise le monde ressource |
-| `/pc` | Ouvre le PC Cobblemon (restreint aux admins) |
+| `/pc` | Ouvre le PC Cobblemon (OP 4+ uniquement) |
 
 ---
 
@@ -92,7 +90,7 @@
 
 ## Notes
 
-- **HUD désynchronisé** → `/shop syncbal <joueur>`
+- **HUD désynchronisé** → `/balance set <joueur> <solde_actuel>` pour forcer un re-sync
 - **Données île incorrectes dans le GUI** → `/is data <joueur> <level> <size> <owner|none>`
 - **Rechargement scripts KubeJS** → `/reload` (pas besoin de redémarrer)
 - **Mod creatmon_gui modifié** → redémarrage serveur obligatoire pour prendre en compte le nouveau JAR
