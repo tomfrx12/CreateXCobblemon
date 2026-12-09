@@ -129,6 +129,9 @@ ServerEvents.tick(function(event) {
         try { d.execute('fill ' + (ix-1) + ' ' + bTop + ' ' + (iz-1) + ' ' + (ix+sz) + ' ' + bTop + ' ' + (iz+sz) + ' minecraft:barrier', ps) } catch(e) { console.error('[barrier top] ' + e) }
         try { srv.runCommandSilent(tp(job.name, dim, ix + sz/2, y + 1, iz + sz/2)) } catch(e) { console.error('[island build tp] ' + e) }
         try { srv.runCommandSilent('execute in ' + dim + ' run forceload remove ' + ix + ' ' + iz) } catch(e) {}
+        srv.overworld().persistentData.putString('island_coords_' + job.name, ix + ':' + iz)
+        srv.overworld().persistentData.putInt('island_sz_' + job.name, sz)
+        try { srv.runCommandSilent('is setowned ' + job.name) } catch(e) {}
         if (pl) {
           pl.persistentData.putInt('island_level', 1)
           pl.persistentData.putInt('island_size', sz)
@@ -151,6 +154,8 @@ ServerEvents.tick(function(event) {
         placeIslandBarriers(d, s, udim, oldIx, oldIz, oldSz, bBot, bTop, 'minecraft:air')
         placeIslandBarriers(d, s, udim, newIx, newIz, newSz, bBot, bTop, 'minecraft:barrier')
         try { srv.runCommandSilent('execute in ' + udim + ' run forceload remove ' + oldIx + ' ' + oldIz) } catch(e2) {}
+        srv.overworld().persistentData.putString('island_coords_' + job.name, newIx + ':' + newIz)
+        srv.overworld().persistentData.putInt('island_sz_' + job.name, newSz)
         var upl = srv.getPlayerList().getPlayerByName(job.name)
         if (upl) {
           upl.persistentData.putString('island', newIx + ':' + newIz)
@@ -551,8 +556,30 @@ ServerEvents.commandRegistry(function(event) {
             p.tell(Text.green('Bienvenue sur votre île !'))
           } catch(e) { p.tell(Text.red('Erreur /is : ' + e)) }
         } else {
-          p.tell(Text.yellow("Vous n'avez pas encore d'île."))
-          p.tell(Text.aqua('Faites "/is create" pour en créer une !'))
+          var memberOf = p.persistentData.contains('island_member_of') ? p.persistentData.getString('island_member_of') : ''
+          if (memberOf) {
+            var ownerCoords = ctx.source.server.overworld().persistentData.getString('island_coords_' + memberOf)
+            if (ownerCoords) {
+              var cparts = ownerCoords.split(':')
+              var oix = parseInt(cparts[0]), oiz = parseInt(cparts[1])
+              var osz = ctx.source.server.overworld().persistentData.getInt('island_sz_' + memberOf)
+              if (!osz || osz <= 0) osz = CFG.islandSize
+              try {
+                ctx.source.server.getCommands().getDispatcher().execute(
+                  tp(p.username, CFG.islandDim, oix + osz/2, CFG.islandFloorY + 1, oiz + osz/2),
+                  ctx.source.server.createCommandSourceStack().withPermission(4)
+                )
+                p.persistentData.putString('island_owner', memberOf)
+                p.tell(Text.green("Bienvenue sur l'île de " + memberOf + " !"))
+              } catch(e) { p.tell(Text.red('Erreur /is membre : ' + e)) }
+            } else {
+              p.tell(Text.red("L'île de " + memberOf + " n'existe plus."))
+              p.persistentData.remove('island_member_of')
+            }
+          } else {
+            p.tell(Text.yellow("Vous n'avez pas encore d'île."))
+            p.tell(Text.aqua('Faites "/is create" pour en créer une !'))
+          }
         }
         return 1
       })
@@ -606,6 +633,9 @@ ServerEvents.commandRegistry(function(event) {
             p.persistentData.remove('islandSlot')
             p.persistentData.remove('island_level')
             p.persistentData.remove('island_size')
+            p.server.overworld().persistentData.remove('island_coords_' + p.username)
+            p.server.overworld().persistentData.remove('island_sz_' + p.username)
+            try { p.server.runCommandSilent('is clearowned ' + p.username) } catch(e2) {}
             try { p.server.runCommandSilent('execute in ' + dim + ' run forceload add ' + ix + ' ' + iz) } catch(e2) {}
             PENDING.push({ type: 'delete', ix: ix, iz: iz, dim: dim, name: '' + p.username, y: CFG.islandFloorY, ticks: 40, slot: slotToDel, sz: currentSz })
             p.tell(Text.yellow('Suppression de l\'île en cours...'))
@@ -1038,5 +1068,37 @@ ServerEvents.commandRegistry(function(event) {
           )
         )
       )
+  )
+})
+
+// ── Commandes internes île (appelées par le mod Java) ─────────────────────────
+ServerEvents.commandRegistry(function(event) {
+  var C = event.commands
+  var StringArgumentType = Java.loadClass('com.mojang.brigadier.arguments.StringArgumentType')
+
+  event.register(C.literal('is')
+    .then(C.literal('setmember')
+      .requires(function(src) { return src.hasPermission(2) })
+      .then(C.argument('target', StringArgumentType.word())
+        .then(C.argument('owner', StringArgumentType.word())
+          .executes(function(ctx) {
+            var targetName = StringArgumentType.getString(ctx, 'target')
+            var ownerName  = StringArgumentType.getString(ctx, 'owner')
+            var target = ctx.source.server.getPlayerList().getPlayerByName(targetName)
+            if (target) target.persistentData.putString('island_member_of', ownerName)
+            return 1
+          }))))
+    .then(C.literal('clearmember')
+      .requires(function(src) { return src.hasPermission(2) })
+      .then(C.argument('target', StringArgumentType.word())
+        .executes(function(ctx) {
+          var targetName = StringArgumentType.getString(ctx, 'target')
+          var target = ctx.source.server.getPlayerList().getPlayerByName(targetName)
+          if (target) {
+            target.persistentData.remove('island_member_of')
+            target.persistentData.remove('island_owner')
+          }
+          return 1
+        })))
   )
 })
