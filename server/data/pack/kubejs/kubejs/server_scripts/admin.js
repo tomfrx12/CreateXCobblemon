@@ -61,8 +61,8 @@ ServerEvents.commandRegistry(function(event) {
         return 1
       }))
 
-      // /admin inv <joueur> — ouvre l'inventaire d'un joueur (36 slots)
-      .then(C.literal('inv')
+      // /admin invsee <joueur> — ouvre l'inventaire d'un joueur (36 slots)
+      .then(C.literal('invsee')
         .then(C.argument('joueur', StringArgumentType.word())
           .suggests(function(ctx, builder) {
             var players = ctx.source.server.getPlayerList().getPlayers()
@@ -86,10 +86,11 @@ ServerEvents.commandRegistry(function(event) {
               var SimpleMenuProvider = Java.loadClass('net.minecraft.world.SimpleMenuProvider')
               var Component          = Java.loadClass('net.minecraft.network.chat.Component')
               var targetInv    = target.getInventory()
-              var chestCls     = java.lang.Class.forName('net.minecraft.world.inventory.ChestMenu')
-              var containerCls = java.lang.Class.forName('net.minecraft.world.Container')
-              var invCls       = java.lang.Class.forName('net.minecraft.world.entity.player.Inventory')
-              var fourRowsMethod = chestCls.getMethod('fourRows', [java.lang.Integer.TYPE, invCls, containerCls])
+              var chestCls     = Java.loadClass('net.minecraft.world.inventory.ChestMenu')
+              var containerCls = Java.loadClass('net.minecraft.world.Container')
+              var invCls       = Java.loadClass('net.minecraft.world.entity.player.Inventory')
+              var IntegerCls   = Java.loadClass('java.lang.Integer')
+              var fourRowsMethod = chestCls.getMethod('fourRows', [IntegerCls.TYPE, invCls, containerCls])
               var title = Component.literal('Inv : ' + targetName)
               p.openMenu(new SimpleMenuProvider(function(id, inv, pl) {
                 return fourRowsMethod.invoke(null, [java.lang.Integer.valueOf(id), inv, targetInv])
