@@ -40,6 +40,10 @@
 | `/pass xp <joueur> <voie> <montant>` | Donner de l'XP de voie |
 | `/atelier reload` | Recharger la config atelier |
 | `/chasse reload` | Recharger la config chasse |
+| `/admin vanish` | Active/désactive le mode invisible |
+| `/admin tp <joueur>` | Se téléporter vers un joueur (cross-dimension) |
+| `/admin tphere <joueur>` | Ramener un joueur vers soi |
+| `/admin invsee <joueur>` | Voir l'inventaire d'un joueur |
 | `/admin stats reset <joueur\|@a>` | Reset les stats — **triple confirmation** |
 | `/admin pass reset <joueur\|@a> <voie>` | Reset la progression d'une voie (cobblemon \| create) |
 | `/admin ec reset <joueur\|@a>` | Vider l'ender chest d'un joueur |
