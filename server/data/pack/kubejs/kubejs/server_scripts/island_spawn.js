@@ -299,12 +299,20 @@ ServerEvents.tick(function(event) {
         var ix = parseInt(parts[0]), iz = parseInt(parts[1])
         if (isNaN(ix) || isNaN(iz)) continue
         var sz = pl.persistentData.contains('island_size') ? pl.persistentData.getInt('island_size') : CFG.islandSize
-        // Garantir island_owner pour le HUD (effacé à la sortie de la dim)
+        // Garantir island_owner pour le HUD et la protection (effacé à la sortie de la dim)
         if (!pl.persistentData.contains('island_owner')) {
-          pl.persistentData.putString('island_owner', '' + pl.username)
-          var lvlEnter = pl.persistentData.contains('island_level') ? pl.persistentData.getInt('island_level') : 1
-          var szEnter  = pl.persistentData.contains('island_size')  ? pl.persistentData.getInt('island_size')  : CFG.islandSize
-          try { srv.runCommandSilent('is data ' + pl.username + ' ' + lvlEnter + ' ' + szEnter + ' ' + pl.username) } catch(e) {}
+          if (pl.persistentData.contains('island_member_of')) {
+            // Membre sur une île étrangère
+            var memberOwner = pl.persistentData.getString('island_member_of')
+            pl.persistentData.putString('island_owner', memberOwner)
+            try { srv.runCommandSilent('is data ' + pl.username + ' 0 0 ' + memberOwner) } catch(e) {}
+          } else {
+            // Propriétaire
+            pl.persistentData.putString('island_owner', '' + pl.username)
+            var lvlEnter = pl.persistentData.contains('island_level') ? pl.persistentData.getInt('island_level') : 1
+            var szEnter  = pl.persistentData.contains('island_size')  ? pl.persistentData.getInt('island_size')  : CFG.islandSize
+            try { srv.runCommandSilent('is data ' + pl.username + ' ' + lvlEnter + ' ' + szEnter + ' ' + pl.username) } catch(e) {}
+          }
         }
         var margin = 3
         var px = pl.x, pz = pl.z
@@ -570,6 +578,7 @@ ServerEvents.commandRegistry(function(event) {
                   ctx.source.server.createCommandSourceStack().withPermission(4)
                 )
                 p.persistentData.putString('island_owner', memberOf)
+                try { p.server.runCommandSilent('is data ' + p.username + ' 0 0 ' + memberOf) } catch(e) {}
                 p.tell(Text.green("Bienvenue sur l'île de " + memberOf + " !"))
               } catch(e) { p.tell(Text.red('Erreur /is membre : ' + e)) }
             } else {
