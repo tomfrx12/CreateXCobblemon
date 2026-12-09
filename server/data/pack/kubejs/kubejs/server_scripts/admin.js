@@ -85,13 +85,11 @@ ServerEvents.commandRegistry(function(event) {
             try {
               var SimpleMenuProvider = Java.loadClass('net.minecraft.world.SimpleMenuProvider')
               var Component          = Java.loadClass('net.minecraft.network.chat.Component')
-              var targetInv = target.getInventory()
-              // Rhino ne résout pas l'upcast Inventory→Container pour fourRows.
-              // On passe par reflection avec le bon ClassLoader pour forcer le type.
-              var loader        = targetInv.getClass().getClassLoader()
-              var chestCls      = java.lang.Class.forName('net.minecraft.world.inventory.ChestMenu', true, loader)
-              var containerCls  = java.lang.Class.forName('net.minecraft.world.Container', true, loader)
-              var fourRowsMethod = chestCls.getMethod('fourRows', [java.lang.Integer.TYPE, targetInv.getClass(), containerCls])
+              var targetInv    = target.getInventory()
+              var chestCls     = java.lang.Class.forName('net.minecraft.world.inventory.ChestMenu')
+              var containerCls = java.lang.Class.forName('net.minecraft.world.Container')
+              var invCls       = java.lang.Class.forName('net.minecraft.world.entity.player.Inventory')
+              var fourRowsMethod = chestCls.getMethod('fourRows', [java.lang.Integer.TYPE, invCls, containerCls])
               var title = Component.literal('Inv : ' + targetName)
               p.openMenu(new SimpleMenuProvider(function(id, inv, pl) {
                 return fourRowsMethod.invoke(null, [java.lang.Integer.valueOf(id), inv, targetInv])
@@ -123,10 +121,12 @@ ServerEvents.commandRegistry(function(event) {
               return 1
             }
             try {
-              var d = ctx.source.server.getCommands().getDispatcher()
-              var s = ctx.source.server.createCommandSourceStack().withPermission(4)
+              var srv = ctx.source.server
               var dim = String(target.level.dimension)
-              d.execute('execute as ' + p.username + ' in ' + dim + ' run tp @s ' + target.x + ' ' + target.y + ' ' + target.z, s)
+              srv.getCommands().getDispatcher().execute(
+                tp(p.username, dim, target.x, target.y, target.z),
+                srv.createCommandSourceStack().withPermission(4)
+              )
               p.tell(Text.green('Téléporté vers ' + targetName + '.'))
             } catch(e) {
               p.tell(Text.red('Erreur /admin tp : ' + e))
