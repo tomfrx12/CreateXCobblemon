@@ -18,9 +18,10 @@
 | `/is menu` | Ouvre le menu île |
 | `/is up` / `/is upgrade` | Ouvre les améliorations île |
 | `/is perm` / `/is permissions` | Ouvre les permissions île (PAR RÔLE / PAR JOUEUR) |
-| `/is invite <joueur>` | Invite un joueur sur son île (rôle Membre) |
+| `/is invite <joueur>` | Invite un joueur sur son île (propriétaire ou membre avec perm Inviter) |
 | `/is accept` | Accepter une invitation en attente |
 | `/is decline` | Refuser une invitation en attente |
+| `/is quitter` | Quitter l'île dont on est membre |
 | `/is kick <joueur>` | Expulse un membre de son île |
 | `/is role <joueur> <role>` | Change le rôle d'un membre (visiteur \| membre \| contributeur \| co_fondateur) |
 | `/warps` | Ouvre la liste des warps |
