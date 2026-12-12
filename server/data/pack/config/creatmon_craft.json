@@ -1,18 +1,8 @@
 {
-  "nextResetAt": 1796602788174,
+  "nextResetAt": 1797120164323,
   "targets": [
     {
-      "itemId": "create:zinc_ingot",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:shaft",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:iron_sheet",
+      "itemId": "create:andesite_funnel",
       "quantity": 32,
       "difficulty": "SIMPLE"
     },
@@ -22,14 +12,24 @@
       "difficulty": "SIMPLE"
     },
     {
-      "itemId": "create:windmill_bearing",
+      "itemId": "create:andesite_alloy",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:deployer",
       "quantity": 16,
       "difficulty": "MODERE"
     },
     {
-      "itemId": "create:mechanical_crafter",
-      "quantity": 2,
-      "difficulty": "EXPERT"
+      "itemId": "create:brass_sheet",
+      "quantity": 16,
+      "difficulty": "MODERE"
+    },
+    {
+      "itemId": "create:fluid_tank",
+      "quantity": 8,
+      "difficulty": "COMPLEXE"
     }
   ],
   "completions": {}

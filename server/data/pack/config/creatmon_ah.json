@@ -1,5 +1,15 @@
 {
-  "listings": [],
+  "listings": [
+    {
+      "id": "2cc66e40-27bf-4176-834c-a022804b6264",
+      "sellerUUID": "56463e36-5d8d-40a7-966b-48d3185787de",
+      "sellerName": "modzilano",
+      "item": "{\n  \"id\": \"minecraft:apple\",\n  \"count\": 8\n}",
+      "quantity": 8,
+      "price": 5498465465,
+      "listedAt": 1796826550455
+    }
+  ],
   "inbox": {},
   "priceHistory": {
     "cobblemon:poke_ball": [

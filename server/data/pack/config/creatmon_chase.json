@@ -1,28 +1,28 @@
 {
-  "nextResetAt": 1796602788193,
+  "nextResetAt": 1797120164336,
   "targets": [
     {
-      "species": "scyther",
+      "species": "pansear",
+      "rarity": "COMMON"
+    },
+    {
+      "species": "spiritomb",
       "rarity": "RARE"
     },
     {
-      "species": "caterpie",
-      "rarity": "COMMON"
+      "species": "beldum",
+      "rarity": "RARE"
     },
     {
-      "species": "patrat",
-      "rarity": "COMMON"
-    },
-    {
-      "species": "heracross",
+      "species": "sandile",
       "rarity": "UNCOMMON"
     },
     {
-      "species": "taillow",
-      "rarity": "COMMON"
+      "species": "goomy",
+      "rarity": "RARE"
     },
     {
-      "species": "wingull",
+      "species": "rattata",
       "rarity": "COMMON"
     }
   ],
