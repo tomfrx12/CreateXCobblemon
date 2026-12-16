@@ -18,6 +18,8 @@ Thumbs.db
 server/data/pack/mods/*
 server/data/pack/versions/*
 server/data/pack/libraries/*
+# Manifeste : généré localement = URLs localhost + pack incomplet → ne jamais le commiter
+server/data/pack/version.json
 !server/data/pack/mods/.gitkeep
 !server/data/pack/versions/.gitkeep
 
@@ -25,5 +27,3 @@ server/data/pack/libraries/*
 server/launcher/*
 !server/launcher/.gitkeep
 
-# Manifest généré à chaque release
-server/data/pack/version.json

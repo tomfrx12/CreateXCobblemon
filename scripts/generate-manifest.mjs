@@ -52,6 +52,7 @@ async function walk(dir, base = dir) {
 const allFiles = (await walk(packDir))
   .filter(f => f !== outFile)           // exclut version.json lui-même
   .filter(f => !f.endsWith('.gitkeep')) // exclut les placeholders git
+  .filter(f => !f.endsWith('Zone.Identifier')) // métadonnées Windows (copie depuis l'Explorateur)
 
 console.log(`Scanning ${allFiles.length} files in ${packDir}…`)
 
