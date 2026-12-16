@@ -27,3 +27,8 @@ server/data/pack/version.json
 server/launcher/*
 !server/launcher/.gitkeep
 
+
+# Serveur Minecraft de dev local
+dev-server/data/
+dev-server/mods/*
+!dev-server/mods/.gitkeep

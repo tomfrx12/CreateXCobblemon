@@ -1,0 +1,29 @@
+# Serveur Minecraft de DEV (local) — NeoForge 1.21.1
+# Lancer :   cd dev-server && docker compose up -d
+# Logs :     docker compose logs -f
+# Console :  docker attach createxcobblemon-dev   (détacher : Ctrl+P puis Ctrl+Q)
+# Arrêter :  docker compose down
+services:
+  mc-dev:
+    image: itzg/minecraft-server:java21
+    container_name: createxcobblemon-dev
+    tty: true
+    stdin_open: true
+    ports:
+      - "25565:25565"
+    environment:
+      EULA: "TRUE"
+      TYPE: NEOFORGE
+      VERSION: "1.21.1"
+      NEOFORGE_VERSION: "21.1.266"
+      MEMORY: "6G"
+      ONLINE_MODE: "TRUE"
+      MOTD: "CreateXCobblemon - DEV"
+      OPS: "Nattom_1207"            # mettre votre pseudo pour être op
+      # Synchronise les configs/kubejs du repo à chaque démarrage
+      SYNC_SKIP_NEWER_IN_DESTINATION: "false"
+    volumes:
+      - ./data:/data                                   # monde, logs, état du serveur (ignoré par git)
+      - ./mods:/mods:ro                                # copie des mods du serveur prod
+      - ../server/data/pack/config:/config:ro          # configs du repo
+      - ../server/data/pack/kubejs/kubejs:/data/kubejs      # kubejs du repo (édité en direct)
