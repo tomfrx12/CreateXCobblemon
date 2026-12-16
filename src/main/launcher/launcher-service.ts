@@ -1,4 +1,4 @@
-import { Client } from 'minecraft-launcher-core'
+import { Client, type IUser } from 'minecraft-launcher-core'
 import { app } from 'electron'
 import { join } from 'path'
 import { ensureDir, copyFile, pathExists, appendFile, readFile } from 'fs-extra'
@@ -187,7 +187,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
     })
 
     const proc = await launcher.launch({
-      authorization: profile.mclcAuth ?? {
+      authorization: (profile.mclcAuth as unknown as IUser | undefined) ?? {
         access_token: profile.accessToken,
         client_token: profile.uuid,
         uuid: profile.uuid,
@@ -206,9 +206,9 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
         max: maxMem,
         min: Math.min(1024, maxMem)
       },
-      server: {
-        host: SERVER_HOST,
-        port: SERVER_PORT
+      quickPlay: {
+        type: 'multiplayer',
+        identifier: `${SERVER_HOST}:${SERVER_PORT}`
       },
       customArgs: neoforgeJvmArgs,
       overrides: {
