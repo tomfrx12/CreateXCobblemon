@@ -18,6 +18,11 @@ export function MainPage({ profile, onLogout, onSettings }: Props): JSX.Element 
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ type: 'idle' })
   const [launchStatus, setLaunchStatus] = useState<LaunchStatus>({ type: 'idle' })
   const [needsUpdate, setNeedsUpdate] = useState<boolean | null>(null)
+  const [devMode, setDevMode] = useState(false)
+
+  useEffect(() => {
+    window.api.settings.get().then((s) => setDevMode(!!s.devMode))
+  }, [])
 
   // Enregistre les listeners IPC et vérifie la mise à jour au montage
   useEffect(() => {
@@ -67,7 +72,12 @@ export function MainPage({ profile, onLogout, onSettings }: Props): JSX.Element 
 
       {/* Header infos joueur */}
       <header className="flex items-center justify-between px-6 py-2 border-b border-slate-800">
-        <h1 className="font-minecraft text-xs text-green-400">CreateXCobblemon</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="font-minecraft text-xs text-green-400">CreateXCobblemon</h1>
+          {devMode && (
+            <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">DEV</span>
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <span className="text-slate-300 text-sm">{profile.name}</span>
           <button

@@ -52,4 +52,8 @@ export interface LauncherSettings {
   launcherUpdateUrl: string
   windowWidth: number
   windowHeight: number
+  /** Mode dev : pack local + serveur MC local (admins uniquement) */
+  devMode?: boolean
+  /** Calculé : le compte connecté est admin */
+  isAdmin?: boolean
 }

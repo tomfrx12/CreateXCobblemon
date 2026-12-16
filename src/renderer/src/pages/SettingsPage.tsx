@@ -12,6 +12,7 @@ export function SettingsPage({ onBack }: Props): JSX.Element {
   const [javaPath, setJavaPath] = useState('')
   const [maxMemory, setMaxMemory] = useState(4096)
   const [gameDir, setGameDir] = useState('')
+  const [devMode, setDevMode] = useState(false)
 
   useEffect(() => {
     window.api.settings.get().then((s) => {
@@ -19,6 +20,7 @@ export function SettingsPage({ onBack }: Props): JSX.Element {
       setJavaPath(s.javaPath ?? '')
       setMaxMemory(s.maxMemoryMb)
       setGameDir(s.gameDir ?? '')
+      setDevMode(!!s.devMode)
     })
   }, [])
 
@@ -26,7 +28,8 @@ export function SettingsPage({ onBack }: Props): JSX.Element {
     await window.api.settings.set({
       javaPath: javaPath.trim() || undefined,
       maxMemoryMb: maxMemory,
-      gameDir: gameDir.trim() || undefined
+      gameDir: gameDir.trim() || undefined,
+      devMode
     })
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
@@ -112,6 +115,25 @@ export function SettingsPage({ onBack }: Props): JSX.Element {
             Laisser vide pour utiliser le dossier par défaut.
           </p>
         </section>
+
+        {/* Mode dev — admins uniquement */}
+        {settings.isAdmin && (
+          <section className="space-y-2 rounded-lg border border-amber-700/60 bg-amber-950/30 p-4">
+            <label className="flex items-center gap-3 text-amber-300 text-sm font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={devMode}
+                onChange={(e) => setDevMode(e.target.checked)}
+                className="accent-amber-500"
+              />
+              Mode dev (admin)
+            </label>
+            <p className="text-slate-400 text-xs">
+              Pack servi par <code>pnpm server:dev</code> (localhost:8080), connexion au serveur de dev
+              local (localhost:25565), installation séparée dans un dossier <code>-dev</code>.
+            </p>
+          </section>
+        )}
 
         {/* Bouton sauvegarde */}
         <button

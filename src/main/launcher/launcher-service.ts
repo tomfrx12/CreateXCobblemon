@@ -4,15 +4,13 @@ import { join } from 'path'
 import { ensureDir, copyFile, pathExists, appendFile, readFile } from 'fs-extra'
 import type { ChildProcess } from 'child_process'
 import type { AuthProfile, LaunchStatus } from '../../shared/types'
-import { getSettings } from '../ipc/settings-store'
+import { getSettings, getServerAddress } from '../ipc/settings-store'
 import { detectJava, normalizeJavaPath } from './java-detect'
 import { ensureBundledJava } from './java-runtime'
 import { isNeoForgeInstalled, installNeoForge } from './neoforge-install'
 import { isShowdownReady, setupShowdown } from './showdown-setup'
 
 const NEOFORGE_VERSION = 'neoforge-21.1.266'
-const SERVER_HOST = '88.182.118.246'
-const SERVER_PORT = 16001
 
 // Never write the Minecraft access token to disk (logs get shared for support)
 function redact(text: string): string {
@@ -73,6 +71,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
   }
 
   const settings = getSettings()
+  const serverAddr = getServerAddress()
   const gameDir = settings.gameDir ?? join(app.getPath('appData'), '.createxcobblemon')
   const maxMem = settings.maxMemoryMb ?? 4096
 
@@ -208,7 +207,7 @@ export async function launchGame(profile: AuthProfile, onStatus: StatusCallback)
       },
       quickPlay: {
         type: 'multiplayer',
-        identifier: `${SERVER_HOST}:${SERVER_PORT}`
+        identifier: `${serverAddr.host}:${serverAddr.port}`
       },
       customArgs: neoforgeJvmArgs,
       overrides: {
