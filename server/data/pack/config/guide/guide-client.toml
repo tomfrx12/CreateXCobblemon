@@ -1,0 +1,2 @@
+# Masque le manuel developpeur du mod Guide (le dossier books/guide est recree a chaque lancement, on ne peut pas l empecher)
+show_dev_manual = false
