@@ -1,12 +1,44 @@
 {
   "entries": [
-    { "item": "minecraft:iron_ingot",    "quantity":  4, "rarity": "COMMUN",     "weight": 100 },
-    { "item": "minecraft:copper_ingot",  "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
-    { "item": "minecraft:andesite",      "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
-    { "item": "minecraft:stone",         "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:andesite_alloy",        "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:zinc_ingot",            "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "minecraft:copper_ingot",       "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "minecraft:iron_ingot",         "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:shaft",                 "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:cogwheel",              "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:large_cogwheel",        "quantity":  4, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:belt_connector",        "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:iron_sheet",            "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:copper_sheet",          "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:andesite_casing",       "quantity":  8, "rarity": "COMMUN",     "weight": 100 },
+    { "item": "create:fluid_pipe",            "quantity": 16, "rarity": "COMMUN",     "weight": 100 },
 
-    { "item": "minecraft:gold_ingot",    "quantity":  2, "rarity": "PEU_COMMUN", "weight":  25 },
-    { "item": "minecraft:diamond",       "quantity":  1, "rarity": "RARE",       "weight":   5 },
-    { "item": "minecraft:netherite_ingot","quantity": 1, "rarity": "LEGENDAIRE", "weight":   1 }
+    { "item": "create:brass_ingot",           "quantity":  8, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:brass_casing",          "quantity":  8, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:copper_casing",         "quantity":  8, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:electron_tube",         "quantity":  4, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:polished_rose_quartz",  "quantity":  4, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:mechanical_press",      "quantity":  1, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:mechanical_mixer",      "quantity":  1, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:encased_fan",           "quantity":  2, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:mechanical_drill",      "quantity":  2, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:mechanical_saw",        "quantity":  2, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:fluid_tank",            "quantity":  4, "rarity": "PEU_COMMUN", "weight":  25 },
+    { "item": "create:brass_funnel",          "quantity":  4, "rarity": "PEU_COMMUN", "weight":  25 },
+
+    { "item": "create:precision_mechanism",   "quantity":  2, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:blaze_burner",          "quantity":  1, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:steam_engine",          "quantity":  2, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:deployer",              "quantity":  2, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:mechanical_arm",        "quantity":  1, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:mechanical_crafter",    "quantity":  4, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:sturdy_sheet",          "quantity":  4, "rarity": "RARE",       "weight":   5 },
+    { "item": "create:track_station",         "quantity":  1, "rarity": "RARE",       "weight":   5 },
+
+    { "item": "create:schematicannon",        "quantity":  1, "rarity": "LEGENDAIRE", "weight":   1 },
+    { "item": "create:rotation_speed_controller","quantity": 1, "rarity": "LEGENDAIRE", "weight":  1 },
+    { "item": "create:netherite_backtank",    "quantity":  1, "rarity": "LEGENDAIRE", "weight":   1 },
+    { "item": "create:extendo_grip",          "quantity":  1, "rarity": "LEGENDAIRE", "weight":   1 },
+    { "item": "minecraft:netherite_ingot",    "quantity":  1, "rarity": "LEGENDAIRE", "weight":   1 }
   ]
 }
