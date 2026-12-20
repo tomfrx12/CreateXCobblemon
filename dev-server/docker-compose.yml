@@ -26,4 +26,4 @@ services:
       - ./data:/data                                   # monde, logs, état du serveur (ignoré par git)
       - ./mods:/mods:ro                                # copie des mods du serveur prod
       - ../server/data/pack/config:/config:ro          # configs du repo
-      - ../server/data/pack/kubejs/kubejs:/data/kubejs      # kubejs du repo (édité en direct)
+      - ../server/data/pack/kubejs:/data/kubejs           # kubejs du repo (édité en direct)
