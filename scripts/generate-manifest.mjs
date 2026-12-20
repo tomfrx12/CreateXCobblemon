@@ -20,7 +20,7 @@ const get = (flag) => { const i = args.indexOf(flag); return i !== -1 ? args[i +
 
 const version   = get('--version')  ?? '1.0.0'
 const baseUrl   = get('--base-url') ?? 'http://localhost:8080'
-const packDir   = new URL('../server/data/pack', import.meta.url).pathname
+const packDir   = get('--pack-dir') ?? new URL('../server/data/pack', import.meta.url).pathname
 const outFile   = join(packDir, 'version.json')
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
