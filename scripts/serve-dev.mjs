@@ -24,7 +24,10 @@ const MIME = {
 }
 
 const server = createServer((req, res) => {
-  const filePath = join(dataDir, req.url.split('?')[0])
+  let urlPath
+  try { urlPath = decodeURIComponent(req.url.split('?')[0]) } catch { urlPath = '' }
+  const filePath = join(dataDir, urlPath)
+  if (!filePath.startsWith(dataDir)) { res.writeHead(403); res.end(); return }
 
   res.setHeader('Access-Control-Allow-Origin', '*')
 
