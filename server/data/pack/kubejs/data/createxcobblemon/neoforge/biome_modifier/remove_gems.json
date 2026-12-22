@@ -1,0 +1,6 @@
+﻿{
+  "type": "neoforge:remove_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "cobblemon:type_gems",
+  "steps": ["underground_ores", "underground_decoration", "local_modifications", "vegetal_decoration"]
+}
