@@ -1,28 +1,28 @@
 {
-  "nextResetAt": 1797120164336,
+  "nextResetAt": 1798035299897,
   "targets": [
     {
-      "species": "pansear",
-      "rarity": "COMMON"
-    },
-    {
-      "species": "spiritomb",
-      "rarity": "RARE"
-    },
-    {
-      "species": "beldum",
-      "rarity": "RARE"
-    },
-    {
-      "species": "sandile",
+      "species": "riolu",
       "rarity": "UNCOMMON"
     },
     {
-      "species": "goomy",
+      "species": "abra",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "species": "buizel",
+      "rarity": "COMMON"
+    },
+    {
+      "species": "pinsir",
       "rarity": "RARE"
     },
     {
-      "species": "rattata",
+      "species": "jirachi",
+      "rarity": "LEGENDARY"
+    },
+    {
+      "species": "wurmple",
       "rarity": "COMMON"
     }
   ],

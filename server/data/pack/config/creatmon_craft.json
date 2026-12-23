@@ -1,35 +1,35 @@
 {
-  "nextResetAt": 1797120164323,
+  "nextResetAt": 1798035299877,
   "targets": [
     {
-      "itemId": "create:andesite_funnel",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:andesite_tunnel",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:andesite_alloy",
-      "quantity": 32,
-      "difficulty": "SIMPLE"
-    },
-    {
-      "itemId": "create:deployer",
+      "itemId": "create:sturdy_sheet",
       "quantity": 16,
       "difficulty": "MODERE"
     },
     {
-      "itemId": "create:brass_sheet",
+      "itemId": "create:spout",
       "quantity": 16,
       "difficulty": "MODERE"
     },
     {
-      "itemId": "create:fluid_tank",
+      "itemId": "create:item_vault",
       "quantity": 8,
       "difficulty": "COMPLEXE"
+    },
+    {
+      "itemId": "create:copper_sheet",
+      "quantity": 32,
+      "difficulty": "SIMPLE"
+    },
+    {
+      "itemId": "create:flywheel",
+      "quantity": 8,
+      "difficulty": "COMPLEXE"
+    },
+    {
+      "itemId": "create:turntable",
+      "quantity": 16,
+      "difficulty": "MODERE"
     }
   ],
   "completions": {}
