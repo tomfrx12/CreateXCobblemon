@@ -9,8 +9,7 @@
 #   DEPLOY_SSH=user@mon-vps                 (ou alias ~/.ssh/config, clé SSH sans mot de passe)
 #   DEPLOY_PATH=/chemin/vers/server         (dossier qui contient docker-compose.yml et data/pack)
 #   MC_DIR=/chemin/vers/serveur-minecraft   (optionnel, défaut : dossier courant)
-#   SYNC_DIRS="config kubejs"               (optionnel ; ne JAMAIS ajouter "mods" : les mods
-#                                            (dont createmon_gui) sont ajoutés à la main sur le VPS)
+#   SYNC_DIRS="config kubejs mods"          (optionnel)
 #   PACK_BASE_URL=https://createxcobblemon-launcher.tom-fourneaux.fr   (optionnel)
 set -euo pipefail
 
@@ -21,7 +20,7 @@ source "$SCRIPT_DIR/.env.pack"
 : "${DEPLOY_SSH:?DEPLOY_SSH manquant dans .env.pack}"
 : "${DEPLOY_PATH:?DEPLOY_PATH manquant dans .env.pack}"
 MC_DIR="${MC_DIR:-$PWD}"
-SYNC_DIRS="${SYNC_DIRS:-config kubejs}"
+SYNC_DIRS="${SYNC_DIRS:-config kubejs mods}"
 PACK_BASE_URL="${PACK_BASE_URL:-https://createxcobblemon-launcher.tom-fourneaux.fr}"
 REMOTE_PACK="$DEPLOY_PATH/data/pack"
 VERSION_FILE="$MC_DIR/pack-version.json"

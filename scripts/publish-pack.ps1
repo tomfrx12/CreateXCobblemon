@@ -8,7 +8,7 @@
 #   DEPLOY_SSH=user@ip-du-vps
 #   DEPLOY_PATH=/chemin/vers/server        (dossier du VPS qui contient docker-compose.yml)
 #   DEPLOY_PORT=22                         (optionnel)
-#   SYNC_DIRS=config kubejs                (optionnel ; ne JAMAIS ajouter "mods")
+#   SYNC_DIRS=config kubejs mods           (optionnel)
 #   PACK_BASE_URL=https://createxcobblemon-launcher.tom-fourneaux.fr   (optionnel)
 #
 # Outils utilises : ssh, scp et tar, inclus dans Windows 10/11.
@@ -28,7 +28,7 @@ if (-not $cfg.DEPLOY_SSH)  { Fail 'DEPLOY_SSH manquant dans .env.pack' }
 if (-not $cfg.DEPLOY_PATH) { Fail 'DEPLOY_PATH manquant dans .env.pack' }
 $Ssh      = $cfg.DEPLOY_SSH
 $Port     = if ($cfg.DEPLOY_PORT) { $cfg.DEPLOY_PORT } else { '22' }
-$SyncDirs = if ($cfg.SYNC_DIRS) { $cfg.SYNC_DIRS -split '\s+' } else { @('config', 'kubejs') }
+$SyncDirs = if ($cfg.SYNC_DIRS) { $cfg.SYNC_DIRS -split '\s+' } else { @('config', 'kubejs', 'mods') }
 $BaseUrl  = if ($cfg.PACK_BASE_URL) { $cfg.PACK_BASE_URL } else { 'https://createxcobblemon-launcher.tom-fourneaux.fr' }
 $McDir    = if ($cfg.MC_DIR) { $cfg.MC_DIR } else { $ScriptDir }
 $RemotePack = "$($cfg.DEPLOY_PATH)/data/pack"
